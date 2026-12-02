@@ -33,6 +33,13 @@ from .dev_ops_views import (
     dev_ops_runs,
     dev_ops_scripts,
 )
+from .admin_tool_views import (
+    admin_tool_catalog,
+    customer_duplicate_screen_job_detail,
+    customer_duplicate_screen_job_download,
+    customer_duplicate_screen_jobs,
+    customer_duplicate_screen_template,
+)
 from .notice_dict_views import notice_dict_detail, notice_dict_list, notice_dict_options
 from .notice_site_views import (
     notice_category_map_detail,
@@ -57,6 +64,7 @@ from .views import (
     website_leads,
 )
 from .portal import (
+    portal_console,
     portal_handoff_claim,
     portal_handoff_create,
     portal_login,
@@ -95,6 +103,7 @@ from .portal_enterprise import (
     portal_order_detail,
     portal_orders,
 )
+from .portal_watch import portal_watch_detail, portal_watches
 from .notice_push_views import customer_account_manual_notice_push, wechat_push_logs
 
 
@@ -103,10 +112,13 @@ urlpatterns = [
     path("portal/login/platform/", portal_platform_login, name="portal-platform-login"),
     path("portal/logout/", portal_logout, name="portal-logout"),
     path("portal/me/", portal_me, name="portal-me"),
+    path("portal/console/", portal_console, name="portal-console"),
     path("portal/handoff/create/", portal_handoff_create, name="portal-handoff-create"),
     path("portal/handoff/claim/", portal_handoff_claim, name="portal-handoff-claim"),
     path("portal/notices/", portal_notices, name="portal-notices"),
     path("portal/notices/<int:notice_id>/", portal_notice_detail, name="portal-notice-detail"),
+    path("portal/watches/", portal_watches, name="portal-watches"),
+    path("portal/watches/<int:watch_id>/", portal_watch_detail, name="portal-watch-detail"),
     path("portal/messages/", portal_messages, name="portal-messages"),
     path("portal/messages/<int:message_id>/", portal_message_detail, name="portal-message-detail"),
     path("portal/stats/", portal_stats, name="portal-stats"),
@@ -186,6 +198,27 @@ urlpatterns = [
     path("dev-ops/jobs/<int:job_id>/", dev_ops_job_detail, name="dev-ops-job-detail"),
     path("dev-ops/jobs/<int:job_id>/run/", dev_ops_job_run, name="dev-ops-job-run"),
     path("dev-ops/runs/", dev_ops_runs, name="dev-ops-runs"),
+    path("admin-tools/", admin_tool_catalog, name="admin-tool-catalog"),
+    path(
+        "admin-tools/customer-duplicate-screen/template/",
+        customer_duplicate_screen_template,
+        name="customer-duplicate-screen-template",
+    ),
+    path(
+        "admin-tools/customer-duplicate-screen/jobs/",
+        customer_duplicate_screen_jobs,
+        name="customer-duplicate-screen-jobs",
+    ),
+    path(
+        "admin-tools/customer-duplicate-screen/jobs/<int:job_id>/",
+        customer_duplicate_screen_job_detail,
+        name="customer-duplicate-screen-job-detail",
+    ),
+    path(
+        "admin-tools/customer-duplicate-screen/jobs/<int:job_id>/download/",
+        customer_duplicate_screen_job_download,
+        name="customer-duplicate-screen-job-download",
+    ),
     path("notices/tags/", notice_tag_list, name="notice-tag-list"),
     path("notices/tags/batch/", notice_tag_batch, name="notice-tag-batch"),
     path("notices/tags/<int:notice_id>/", notice_tag_detail, name="notice-tag-detail"),

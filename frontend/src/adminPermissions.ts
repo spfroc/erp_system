@@ -209,10 +209,11 @@ export const ADMIN_PERMISSION_TREE: AdminPermissionSection[] = [
       {
         id: "portalContent",
         label: "公告与数据",
-        description: "门户公告、统计与订阅",
+        description: "门户公告、统计、框采看板与订阅",
         children: [
           { key: "portal.notice.view", label: "公告列表" },
           { key: "portal.stats.view", label: "数据统计" },
+          { key: "portal.frameBoard.view", label: "框采实时看板" },
           { key: "portal.notice.subscribe", label: "订阅消息" },
         ],
       },
@@ -309,6 +310,15 @@ export const ADMIN_PERMISSION_TREE: AdminPermissionSection[] = [
         children: [
           { key: "dev.ops.view", label: "查看" },
           { key: "dev.ops.manage", label: "管理" },
+        ],
+      },
+      {
+        id: "adminTool",
+        label: "小工具",
+        description: "管理后台实用小工具",
+        children: [
+          { key: "adminTool.view", label: "查看" },
+          { key: "customerDuplicateScreen.run", label: "客户重复性筛查" },
         ],
       },
       {

@@ -104,6 +104,11 @@ def _cached_raw_total() -> int:
     return total
 
 
+def _count_unordered(qs) -> int:
+    """COUNT 前清掉 ORDER BY，避免 MySQL 对大结果集先排序再计数。"""
+    return int(qs.order_by().count())
+
+
 def _cached_filtered_total(cache_key: str, counter) -> int:
     """带筛选 COUNT：进程内 + Redis 短缓存。"""
     now = time.monotonic()
@@ -126,7 +131,14 @@ def _cached_filtered_total(cache_key: str, counter) -> int:
     return total
 
 
-_ORG_SUFFIX_RE = re.compile(r"(局|院|校|中心|公司|部|处|办|医院|大学|小学|中学|委员会|管理局|财政局|采购中心)$")
+_ORG_SUFFIX_RE = re.compile(
+    r"(派出所|财政局|采购中心|管理局|委员会|办公室|医院|大学|小学|中学|中心|公司|局|院|校|部|处|办)$"
+)
+# 粘连「单位名+品名」：贪婪匹配到最后一个机构后缀，余下当商品词
+_GLUED_BUYER_GOODS_RE = re.compile(
+    r"^(?P<buyer>.+(?:派出所|财政局|采购中心|管理局|委员会|办公室|医院|大学|小学|中学|中心|公司|局|院|校|部|处|办))"
+    r"(?P<goods>.+)$"
+)
 _SEARCH_NOISE_TOKENS = {
     "昨天",
     "昨日",
@@ -167,14 +179,53 @@ def _project_code_filter_q(project_code: str) -> Q:
 
 # 关键词先单独查出 id 再与业务筛选相交，避免 LIKE + 相关子查询在大结果集上嵌套慢查
 _KEYWORD_ID_CAP = 40000
+# 长词标题已命中则不再扫 parsed 四字段 OR（全表 LIKE 冷启动可达十余秒）
+_KEYWORD_TITLE_EARLY_LEN = 6
 
 
-def _keyword_token_ids(token: str, *, cap: int = _KEYWORD_ID_CAP) -> set[int]:
-    """收集单个词命中的 notice_raw.id；拆开查 title / parsed，避免 DEPENDENT SUBQUERY。"""
+def _split_glued_buyer_goods(token: str) -> tuple[str, str] | None:
+    """把无无空格的「单位名+品名」拆开，便于走 buyer 精确路径。"""
+    text = (token or "").strip()
+    if len(text) < 8 or re.search(r"[\s,，、]", text):
+        return None
+    match = _GLUED_BUYER_GOODS_RE.match(text)
+    if not match:
+        return None
+    buyer = (match.group("buyer") or "").strip()
+    goods = (match.group("goods") or "").strip()
+    if len(buyer) < 4 or not (2 <= len(goods) <= 24):
+        return None
+    if _ORG_SUFFIX_RE.search(goods):
+        return None
+    return buyer, goods
+
+
+def _keyword_token_ids(
+    token: str,
+    *,
+    cap: int = _KEYWORD_ID_CAP,
+    scope_q: Q | None = None,
+) -> set[int]:
+    """收集单个词命中的 notice_raw.id；拆开查 title / parsed，避免 DEPENDENT SUBQUERY。
+
+    scope_q: 可选下推到 raw 的范围条件（如发布日），让 LIKE 走 publish_time 索引范围而非全表扫。
+    """
     token = (token or "").strip()
     if not token or token in _SEARCH_NOISE_TOKENS:
         return set()
     ids: set[int] = set()
+
+    def _raw_qs():
+        qs = NoticeRaw.objects.all()
+        if scope_q is not None:
+            qs = qs.filter(scope_q)
+        return qs
+
+    def _parsed_qs():
+        qs = NoticeParsed.objects.all()
+        if scope_q is not None:
+            qs = qs.filter(notice_raw_id__in=_raw_qs().values("id"))
+        return qs
 
     def _consume(qs) -> bool:
         for pk in qs.iterator(chunk_size=2000):
@@ -183,27 +234,69 @@ def _keyword_token_ids(token: str, *, cap: int = _KEYWORD_ID_CAP) -> set[int]:
                 return True
         return False
 
-    # 单位名（…局/院/公司）优先只扫 buyer，减少无效 OR
+    # 单位名（以机构后缀结尾）优先只扫 buyer
     if len(token) >= 4 and _ORG_SUFFIX_RE.search(token):
-        _consume(NoticeParsed.objects.filter(buyer_name__icontains=token).values_list("notice_raw_id", flat=True))
+        _consume(_parsed_qs().filter(buyer_name__icontains=token).values_list("notice_raw_id", flat=True))
         return ids
 
-    # 1) 标题（用户关键字主路径，单独 LIKE 很快）
-    if _consume(NoticeRaw.objects.filter(title__icontains=token).values_list("id", flat=True)):
+    # 1) 标题主路径；长词一旦命中即返回，避免再扫 parsed 四字段 OR
+    if _consume(_raw_qs().filter(title__icontains=token).values_list("id", flat=True)):
+        return ids
+    if ids and len(token) >= _KEYWORD_TITLE_EARLY_LEN:
         return ids
 
-    # 2) 解析字段：编号/项目名/采购人/公告标题（不再扫 deal_supplier / region / notice_key）
-    parsed_q = (
-        Q(project_code__icontains=token)
-        | Q(project_name__icontains=token)
-        | Q(buyer_name__icontains=token)
-        | Q(notice_title__icontains=token)
-    )
-    _consume(NoticeParsed.objects.filter(parsed_q).values_list("notice_raw_id", flat=True))
+    # 2) 粘连「单位+品名」：仅在标题未命中时拆开，避免漏掉仅标题命中的记录
+    glued = _split_glued_buyer_goods(token)
+    if glued:
+        buyer, goods = glued
+        buyer_ids: set[int] = set()
+        for pk in (
+            _parsed_qs()
+            .filter(buyer_name__icontains=buyer)
+            .values_list("notice_raw_id", flat=True)
+            .iterator(chunk_size=2000)
+        ):
+            buyer_ids.add(int(pk))
+            if len(buyer_ids) >= cap:
+                break
+        if buyer_ids:
+            buyer_list = list(buyer_ids)
+            goods_ids: set[int] = set()
+            # 只在单位命中集内匹配品名，禁止对短词全表 LIKE
+            for pk in (
+                _raw_qs()
+                .filter(pk__in=buyer_list, title__icontains=goods)
+                .values_list("id", flat=True)
+                .iterator(chunk_size=2000)
+            ):
+                goods_ids.add(int(pk))
+                if len(goods_ids) >= cap:
+                    return goods_ids
+            if len(goods_ids) < cap:
+                for pk in (
+                    _parsed_qs()
+                    .filter(notice_raw_id__in=buyer_list)
+                    .filter(Q(project_name__icontains=goods) | Q(notice_title__icontains=goods))
+                    .values_list("notice_raw_id", flat=True)
+                    .iterator(chunk_size=2000)
+                ):
+                    goods_ids.add(int(pk))
+                    if len(goods_ids) >= cap:
+                        break
+            if goods_ids:
+                return goods_ids
+            return buyer_ids
+
+    # 3) 解析字段逐列查，命中即停（不再一次 OR 四列全表扫）
+    for field in ("buyer_name", "project_name", "notice_title", "project_code"):
+        if _consume(_parsed_qs().filter(**{f"{field}__icontains": token}).values_list("notice_raw_id", flat=True)):
+            return ids
+        if ids and len(token) >= _KEYWORD_TITLE_EARLY_LEN:
+            return ids
     return ids
 
 
-def _keyword_search_q(keyword: str) -> Q:
+def _keyword_search_q(keyword: str, *, scope_q: Q | None = None) -> Q:
     """关键词搜索：先物化命中 id，再与站点/进度等条件相交；多词空格拆成 AND。"""
     text = (keyword or "").strip()
     if not text:
@@ -229,17 +322,18 @@ def _keyword_search_q(keyword: str) -> Q:
         token = tokens[0]
         if extract_gov_project_codes(token):
             return _project_code_filter_q(token)
-        ids = _keyword_token_ids(token)
+        ids = _keyword_token_ids(token, scope_q=scope_q)
         return Q(pk__in=list(ids)) if ids else Q(pk__in=[])
 
     id_set: set[int] | None = None
     for token in tokens:
         if extract_gov_project_codes(token):
-            part_ids = set(
-                NoticeRaw.objects.filter(_project_code_filter_q(token)).values_list("id", flat=True)[:_KEYWORD_ID_CAP]
-            )
+            code_qs = NoticeRaw.objects.filter(_project_code_filter_q(token))
+            if scope_q is not None:
+                code_qs = code_qs.filter(scope_q)
+            part_ids = set(code_qs.values_list("id", flat=True)[:_KEYWORD_ID_CAP])
         else:
-            part_ids = _keyword_token_ids(token)
+            part_ids = _keyword_token_ids(token, scope_q=scope_q)
         if id_set is None:
             id_set = set(part_ids)
         else:
@@ -846,10 +940,19 @@ def _parse_notice_kinds(*values: str) -> list[str]:
     return kinds
 
 
-def _raw_ids_for_kinds(notice_kinds: list[str], site_id: str) -> Q:
+def _raw_ids_for_kinds(
+    notice_kinds: list[str],
+    site_id: str,
+    *,
+    prefer_exists: bool = False,
+    scope_q: Q | None = None,
+) -> Q:
     """多选公告类型：批量 notice_type / 映射分类，避免逐类型 DEPENDENT SUBQUERY。
 
-    解析表兜底仅用于「内置 notice_type 未覆盖」的类型，显著加快商机大厅 COUNT。
+    解析表兜底仅用于「内置 notice_type 与映射分类都未覆盖」的类型。
+    prefer_exists=True：关键词已把候选缩得很小时，用 Exists 替代全表物化 id（搜索场景更快）。
+    prefer_exists=False：大厅无关键词 COUNT 仍物化 id，避免大结果集上相关子查询。
+    scope_q：可选，把 parsed 兜底限制在日期/站点等已收敛范围内，避免全表扫 NoticeParsed。
     """
     kinds = [kind for kind in notice_kinds if kind and kind != "全部"]
     if not kinds:
@@ -872,32 +975,65 @@ def _raw_ids_for_kinds(notice_kinds: list[str], site_id: str) -> Q:
 
     # 已被 notice_type 覆盖的类型不再叠 mapped OR（映射条件爆炸会拖慢排序/COUNT）
     mapped_q = Q()
+    mapped_covered: set[str] = set()
     for kind in kinds:
         if kind in covered:
             continue
         part = q_for_mapped_category(kind, sid_filter)
         if part:
             mapped_q |= part
+            mapped_covered.add(kind)
 
-    # 仅对 notice_type 未覆盖的类型补 parsed；物化 id，避免 COUNT 上的 DEPENDENT SUBQUERY
-    uncovered = [kind for kind in kinds if kind not in covered]
+    # 仅对 notice_type / 映射都未覆盖的类型才回落 parsed（否则会全表扫解析表导致大厅超时）
+    parsed_kinds = [kind for kind in kinds if kind not in covered and kind not in mapped_covered]
+    need_legacy = (
+        "竞价公告" in kind_set
+        and "采购公告" not in kind_set
+        and (not sid_filter or sid_filter in JD_SITE_IDS)
+    )
+
+    if prefer_exists:
+        parsed_q = Q()
+        if parsed_kinds:
+            parsed_filter = Q(notice_kind__in=parsed_kinds)
+            if sid_filter:
+                parsed_filter &= Q(site_id=sid_filter)
+            parsed_q |= Q(
+                Exists(NoticeParsed.objects.filter(notice_raw_id=OuterRef("pk")).filter(parsed_filter))
+            )
+        if need_legacy:
+            legacy_sites = [sid_filter] if sid_filter else list(JD_SITE_IDS)
+            parsed_q |= Q(
+                Exists(
+                    NoticeParsed.objects.filter(
+                        notice_raw_id=OuterRef("pk"),
+                        site_id__in=legacy_sites,
+                        notice_kind="采购公告",
+                    )
+                )
+            )
+        combined = type_q | mapped_q | parsed_q
+        return combined if combined else Q(pk__in=[])
+
+    # 仅对仍未覆盖的类型补 parsed；优先按 scope 物化，避免无日期时全表 iterator
     parsed_ids: set[int] = set()
-    if uncovered:
-        parsed_qs = NoticeParsed.objects.filter(notice_kind__in=uncovered)
+    if parsed_kinds:
+        parsed_qs = NoticeParsed.objects.filter(notice_kind__in=parsed_kinds)
         if sid_filter:
             parsed_qs = parsed_qs.filter(site_id=sid_filter)
+        if scope_q is not None:
+            scoped_ids = NoticeRaw.objects.filter(scope_q).values("id")
+            parsed_qs = parsed_qs.filter(notice_raw_id__in=scoped_ids)
         parsed_ids.update(
             int(pk) for pk in parsed_qs.values_list("notice_raw_id", flat=True).iterator(chunk_size=5000)
         )
 
     # 京东历史：竞价写成「采购公告」；若请求已含采购公告则不必再扩
-    if (
-        "竞价公告" in kind_set
-        and "采购公告" not in kind_set
-        and (not sid_filter or sid_filter in JD_SITE_IDS)
-    ):
+    if need_legacy:
         legacy_sites = [sid_filter] if sid_filter else list(JD_SITE_IDS)
         legacy = NoticeParsed.objects.filter(site_id__in=legacy_sites, notice_kind="采购公告")
+        if scope_q is not None:
+            legacy = legacy.filter(notice_raw_id__in=NoticeRaw.objects.filter(scope_q).values("id"))
         parsed_ids.update(
             int(pk) for pk in legacy.values_list("notice_raw_id", flat=True).iterator(chunk_size=5000)
         )
@@ -992,6 +1128,25 @@ def _dec(value) -> float | None:
         return None
 
 
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _plain_text(value: str | None) -> str | None:
+    """去掉抓取残留的 HTML 标签，避免列表/详情原样展示。"""
+    if value is None:
+        return None
+    text = str(value)
+    if not text:
+        return text
+    if "<" in text or "&" in text:
+        from html import unescape
+
+        text = unescape(text)
+        text = _HTML_TAG_RE.sub("", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
 def _dt(value) -> str | None:
     """格式化为上海本地字符串；ORM 字段需先经 _from_notice_db。"""
     if not value:
@@ -1019,11 +1174,13 @@ def _serialize_list_item(raw: NoticeRaw, parsed: NoticeParsed | None, now=None) 
         "siteId": raw.site_id,
         "siteLabel": mapped_site_label(raw.site_id) or SITE_LABELS.get(raw.site_id or "", raw.site_id or ""),
         "noticeKey": raw.notice_key,
-        "title": (parsed.notice_title if parsed and parsed.notice_title else None) or raw.title,
+        "title": _plain_text(
+            (parsed.notice_title if parsed and parsed.notice_title else None) or raw.title
+        ),
         "projectCode": parsed.project_code if parsed else None,
-        "projectName": parsed.project_name if parsed else None,
-        "buyerName": parsed.buyer_name if parsed else None,
-        "dealSupplier": parsed.deal_supplier if parsed else None,
+        "projectName": _plain_text(parsed.project_name if parsed else None),
+        "buyerName": _plain_text(parsed.buyer_name if parsed else None),
+        "dealSupplier": _plain_text(parsed.deal_supplier if parsed else None),
         "dealAmount": _dec(parsed.deal_amount) if parsed else None,
         "budgetAmount": _dec(parsed.budget_amount) if parsed else None,
         "noticeKind": kind,
@@ -1665,8 +1822,16 @@ def _tables_missing_response():
     )
 
 
-def _list_raw_qs():
-    return NoticeRaw.objects.only(*_LIST_RAW_ONLY).order_by("-id")
+def _list_raw_qs(*, ordered: bool = False):
+    """列表查询基表。
+
+    默认不加 ORDER BY：复杂筛选下带排序的 COUNT 会被 MySQL 拖到十几秒。
+    取分页行时再显式 order_by。
+    """
+    qs = NoticeRaw.objects.only(*_LIST_RAW_ONLY)
+    if ordered:
+        return qs.order_by("-id")
+    return qs
 
 
 def _load_parsed_map(raw_ids: list[int]) -> dict[int, NoticeParsed]:
@@ -1722,16 +1887,18 @@ PROCUREMENT_MODE_ALIASES: dict[str, tuple[str, ...]] = {
     "询比": ("询比",),
     "招标": ("招标", "公开招标", "邀请招标"),
 }
+# 与前端展示优先级一致：反拍优先于竞价；筛「竞价」时排除反拍
+PROCUREMENT_MODE_EXCLUDE: dict[str, tuple[str, ...]] = {
+    "竞价": ("反拍", "电子反拍"),
+}
 
 
-def _procurement_mode_filter_q(mode: str) -> Q:
-    """按采购方式过滤：匹配 notice_kind / procurement_mode / 标题。"""
-    key = str(mode or "").strip()
-    if not key or key == "全部":
-        return Q()
-    aliases = PROCUREMENT_MODE_ALIASES.get(key) or (key,)
+def _procurement_mode_text_q(aliases: tuple[str, ...]) -> Q:
+    """notice_kind / procurement_mode / 标题任一包含别名。"""
     combined = Q()
     for alias in aliases:
+        if not alias:
+            continue
         combined |= Q(
             Exists(
                 NoticeParsed.objects.filter(
@@ -1752,6 +1919,22 @@ def _procurement_mode_filter_q(mode: str) -> Q:
     return combined
 
 
+def _procurement_mode_filter_q(mode: str) -> Q:
+    """按采购方式过滤：匹配 notice_kind / procurement_mode / 标题。
+
+    「竞价」与「反拍」互斥：反拍公告常带「竞价」字样，筛竞价时需排除反拍。
+    """
+    key = str(mode or "").strip()
+    if not key or key == "全部":
+        return Q()
+    aliases = PROCUREMENT_MODE_ALIASES.get(key) or (key,)
+    combined = _procurement_mode_text_q(tuple(aliases))
+    excludes = PROCUREMENT_MODE_EXCLUDE.get(key) or ()
+    if excludes:
+        combined &= ~_procurement_mode_text_q(tuple(excludes))
+    return combined
+
+
 def _parse_time_sort(sort: str) -> tuple[str, bool] | None:
     """解析截止/开始时间排序；返回 (end_time|start_time, descending)。"""
     key = str(sort or "").strip()
@@ -1766,12 +1949,38 @@ def _parse_time_sort(sort: str) -> tuple[str, bool] | None:
     return None
 
 
-def _page_ids_by_parsed_time(qs, *, field: str, descending: bool, page: int, page_size: int) -> list[int]:
-    """借助 notice_parsed 时间索引取一页 id，避免大结果集 filesort。"""
+def _notice_page_window(page: int, page_size: int, total: int) -> tuple[int, int, int]:
+    """把页码钳到有效范围，返回 (page, start, count)。"""
+    page_size = max(int(page_size or 1), 1)
+    total = max(int(total or 0), 0)
+    if total <= 0:
+        return 1, 0, 0
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    page = min(max(int(page or 1), 1), total_pages)
+    start = (page - 1) * page_size
+    count = min(page_size, total - start)
+    return page, start, count
+
+
+def _page_ids_by_parsed_time(
+    qs,
+    *,
+    field: str,
+    descending: bool,
+    page: int,
+    page_size: int,
+    total: int | None = None,
+) -> tuple[int, list[int]]:
+    """借助 notice_parsed 时间索引取一页 id；后半段从尾部反查，避免超大 OFFSET。"""
     from django.db import connection
 
     field = "end_time" if field == "end_time" else "start_time"
     index = "idx_parsed_end_time" if field == "end_time" else "idx_parsed_start_time"
+    if total is None:
+        total = max(int(page or 1), 1) * max(int(page_size or 1), 1)
+    page, start, count = _notice_page_window(page, page_size, total)
+    if count <= 0:
+        return page, []
     base = qs.order_by().values("id")
     sql, params = base.query.sql_with_params()
     if "WHERE" not in sql.upper():
@@ -1781,17 +1990,43 @@ def _page_ids_by_parsed_time(qs, *, field: str, descending: bool, page: int, pag
         where_sql = sql.split("WHERE", 1)[1]
         where_sql = where_sql.replace("`notice_raw`.", "r.").replace("notice_raw.", "r.")
         where_params = list(params)
-    order = f"p.`{field}` {'DESC' if descending else 'ASC'}"
-    offset = max(0, (max(int(page), 1) - 1) * max(int(page_size), 1))
-    limit = max(int(page_size), 1)
+    use_reverse = start > max(0, total - start - count)
+    effective_desc = (not descending) if use_reverse else descending
+    offset = (total - start - count) if use_reverse else start
+    order = f"p.`{field}` {'DESC' if effective_desc else 'ASC'}"
+    id_order = "DESC" if effective_desc else "ASC"
     full_sql = (
         f"SELECT p.notice_raw_id FROM notice_parsed p FORCE INDEX (`{index}`) "
         f"WHERE EXISTS (SELECT 1 FROM notice_raw r WHERE r.id = p.notice_raw_id AND ({where_sql})) "
-        f"ORDER BY {order}, p.notice_raw_id DESC LIMIT %s OFFSET %s"
+        f"ORDER BY {order}, p.notice_raw_id {id_order} LIMIT %s OFFSET %s"
     )
     with connection.cursor() as cursor:
-        cursor.execute(full_sql, where_params + [limit, offset])
-        return [int(row[0]) for row in cursor.fetchall()]
+        cursor.execute(full_sql, where_params + [count, offset])
+        ids = [int(row[0]) for row in cursor.fetchall()]
+    if use_reverse:
+        ids.reverse()
+    return page, ids
+
+
+def _fetch_publish_sorted_page(qs, *, page: int, page_size: int, total: int, sort: str = ""):
+    """默认发布时间排序分页；靠近末页时反向 OFFSET，避免点「末页」扫几十万行。"""
+    page, start, count = _notice_page_window(page, page_size, total)
+    if count <= 0:
+        return page, []
+    key = str(sort or "").strip()
+    descending = key not in {"publishTime", "publish_time", "publishAsc"}
+    use_reverse = start > max(0, total - start - count)
+    if use_reverse:
+        rev_start = total - start - count
+        if descending:
+            rev_qs = qs.order_by(F("publish_time").asc(nulls_first=True), "id")
+        else:
+            rev_qs = qs.order_by(F("publish_time").desc(nulls_last=True), "-id")
+        rows = list(rev_qs[rev_start : rev_start + count])
+        rows.reverse()
+        return page, rows
+    ordered = _apply_notice_sort(qs, sort)
+    return page, list(ordered[start : start + count])
 
 
 def _apply_notice_sort(qs, sort: str):
@@ -1829,9 +2064,15 @@ def query_crawled_notices(
     site_ids: list[str] | None = None,
     publish_date_from: str = "",
     publish_date_to: str = "",
+    start_date_from: str = "",
+    start_date_to: str = "",
+    end_date_from: str = "",
+    end_date_to: str = "",
     buyer_name: str = "",
     project_code: str = "",
     project_name: str = "",
+    supplier_name: str = "",
+    goods_name: str = "",
     region_name: str = "",
     progress: str = "",
     budget_min: str | int | float | None = None,
@@ -1862,46 +2103,81 @@ def query_crawled_notices(
     buyer = (buyer_name or "").strip()
     code = (project_code or "").strip()
     pname = (project_name or "").strip()
+    supplier = (supplier_name or "").strip()
+    goods = (goods_name or "").strip()
     keyword = (search or "").strip()
     if not code:
         embedded = extract_gov_project_codes(search)
         if embedded:
             code = embedded[0]
 
+    # 发布/开始/结束日先算好，下推到关键词物化，避免全表 LIKE
+    day_q = _notice_day_filter_q(
+        publish_from=publish_date_from,
+        publish_to=publish_date_to,
+        start_from=start_date_from,
+        start_to=start_date_to,
+        end_from=end_date_from,
+        end_to=end_date_to,
+    )
+    keyword_scope = day_q
+    if site_ids is not None:
+        keyword_scope = (keyword_scope & Q(site_id__in=site_ids)) if keyword_scope is not None else Q(site_id__in=site_ids)
+    if site_id:
+        keyword_scope = (keyword_scope & Q(site_id=site_id)) if keyword_scope is not None else Q(site_id=site_id)
+
+    # 日期/站点先收敛，再叠类型与关键词，避免类型兜底全表扫解析表
+    if day_q is not None:
+        qs = qs.filter(day_q)
+
     # 关键字先收敛到命中 id，再叠 noticeKinds/进度等，避免大结果集上相关子查询拖慢
+    keyword_applied = False
     if keyword and not code:
-        qs = qs.filter(_keyword_search_q(keyword))
+        qs = qs.filter(_keyword_search_q(keyword, scope_q=keyword_scope))
+        keyword_applied = True
     elif keyword and code and not extract_gov_project_codes(keyword):
-        qs = qs.filter(_keyword_search_q(keyword))
+        qs = qs.filter(_keyword_search_q(keyword, scope_q=keyword_scope))
+        keyword_applied = True
 
     if isinstance(notice_kinds, list):
         kinds = _parse_notice_kinds(notice_kind, *notice_kinds)
     else:
         kinds = _parse_notice_kinds(notice_kind, notice_kinds or "")
     if kinds:
-        qs = qs.filter(_raw_ids_for_kinds(kinds, site_id))
+        qs = qs.filter(
+            _raw_ids_for_kinds(
+                kinds,
+                site_id,
+                prefer_exists=keyword_applied,
+                scope_q=keyword_scope,
+            )
+        )
     if isinstance(exclude_notice_kinds, list):
         excluded = _parse_notice_kinds(*exclude_notice_kinds)
     else:
         excluded = _parse_notice_kinds(exclude_notice_kinds or "")
     if excluded:
-        qs = qs.exclude(_raw_ids_for_kinds(excluded, site_id))
+        qs = qs.exclude(
+            _raw_ids_for_kinds(
+                excluded,
+                site_id,
+                prefer_exists=keyword_applied,
+                scope_q=keyword_scope,
+            )
+        )
     mode = (procurement_mode or "").strip()
     if mode:
         qs = qs.filter(_procurement_mode_filter_q(mode))
     region = (region_name or "").strip()
     if region:
         qs = qs.filter(_region_filter_q(region))
-    day_q = _notice_day_filter_q(publish_from=publish_date_from, publish_to=publish_date_to)
-    if day_q is not None:
-        qs = qs.filter(day_q)
-    if buyer or code or pname:
+    if buyer or code or pname or supplier or goods:
         field_q = _notice_field_filter_q(
             project_code=code,
             project_name=pname,
             buyer_name=buyer,
-            supplier_name="",
-            goods_name="",
+            supplier_name=supplier,
+            goods_name=goods,
         )
         if field_q is not None:
             qs = qs.filter(field_q)
@@ -1934,6 +2210,8 @@ def query_crawled_notices(
         or day_q is not None
         or buyer
         or pname
+        or supplier
+        or goods
         or keyword
         or code
         or progress_targets
@@ -1961,12 +2239,17 @@ def query_crawled_notices(
                 f"budget:{budget_lo}:{budget_hi}",
             ]
         )
-        total = _cached_filtered_total(cache_key, qs.count)
+        total = _cached_filtered_total(cache_key, lambda: _count_unordered(qs))
     parsed_sort = _parse_time_sort(sort)
     if parsed_sort and total > 0:
         field, descending = parsed_sort
-        ordered_ids = _page_ids_by_parsed_time(
-            qs, field=field, descending=descending, page=page, page_size=page_size
+        page, ordered_ids = _page_ids_by_parsed_time(
+            qs,
+            field=field,
+            descending=descending,
+            page=page,
+            page_size=page_size,
+            total=total,
         )
         fetched = {
             row.id: row
@@ -1974,8 +2257,9 @@ def query_crawled_notices(
         }
         rows = [fetched[i] for i in ordered_ids if i in fetched]
     else:
-        qs = _apply_notice_sort(qs, sort)
-        rows = list(qs[(page - 1) * page_size : page * page_size])
+        page, rows = _fetch_publish_sorted_page(
+            qs, page=page, page_size=page_size, total=total, sort=sort
+        )
     parsed_map = _load_parsed_map([row.id for row in rows])
     items = _attach_result_tags(
         [_serialize_list_item(row, parsed_map.get(row.id)) for row in rows]
@@ -2012,6 +2296,9 @@ def notice_list(request):
         request.GET.get("noticeKind") or "",
     )
     progress = (request.GET.get("progress") or "").strip().lower()
+    procurement_mode = (request.GET.get("procurementMode") or request.GET.get("procurement_mode") or "").strip()
+    budget_min = (request.GET.get("budgetMin") or request.GET.get("budget_min") or "").strip()
+    budget_max = (request.GET.get("budgetMax") or request.GET.get("budget_max") or "").strip()
     search = (request.GET.get("search") or "").strip()
     project_code = (request.GET.get("projectCode") or "").strip()
     project_name = (request.GET.get("projectName") or "").strip()
@@ -2028,17 +2315,38 @@ def notice_list(request):
     now = timezone.now()
 
     try:
-        qs = _list_raw_qs().order_by("-publish_time", "-id")
+        qs = _list_raw_qs()
         # 站点筛选稍后施加，便于「进行中/未开始」先汇总各平台数量
         if parse_status:
             qs = qs.filter(parse_status=parse_status)
         if region_name:
             qs = qs.filter(_region_filter_q(region_name))
+        day_q = _notice_day_filter_q(
+            publish_from=publish_from,
+            publish_to=publish_to,
+            start_from=start_from,
+            start_to=start_to,
+            end_from=end_from,
+            end_to=end_to,
+        )
+        # 日期先收敛，再叠类型；COUNT 前不加 ORDER BY
+        if day_q is not None:
+            qs = qs.filter(day_q)
+        kind_scope = day_q
         if search:
-            qs = qs.filter(_keyword_search_q(search))
+            qs = qs.filter(_keyword_search_q(search, scope_q=day_q))
         if notice_kinds:
             # 分平台计数时不限站点；列表再按 site_id 收窄
-            qs = qs.filter(_raw_ids_for_kinds(notice_kinds, ""))
+            qs = qs.filter(
+                _raw_ids_for_kinds(
+                    notice_kinds,
+                    "",
+                    prefer_exists=bool(search),
+                    scope_q=kind_scope,
+                )
+            )
+        if procurement_mode:
+            qs = qs.filter(_procurement_mode_filter_q(procurement_mode))
         field_q = _notice_field_filter_q(
             project_code=project_code,
             project_name=project_name,
@@ -2048,30 +2356,29 @@ def notice_list(request):
         )
         if field_q is not None:
             qs = qs.filter(field_q)
-        day_q = _notice_day_filter_q(
-            publish_from=publish_from,
-            publish_to=publish_to,
-            start_from=start_from,
-            start_to=start_to,
-            end_from=end_from,
-            end_to=end_to,
-        )
-        if day_q is not None:
-            qs = qs.filter(day_q)
 
-        progress_target = None
-        if progress in {"ongoing", "in_progress", "进行中"}:
-            progress_target = "ongoing"
-        elif progress in {"upcoming", "未开始"}:
-            progress_target = "upcoming"
-        elif progress in {"ended", "已截止"}:
-            progress_target = "ended"
-        elif progress in {"unknown", "未知"}:
-            progress_target = "unknown"
-        if progress_target:
-            qs = qs.filter(_progress_filter_q(progress_target, now=now))
+        progress_targets = _normalize_progress_targets(progress)
+        # 商机大厅默认三类齐全时跳过进度 SQL
+        if set(progress_targets) >= {"ongoing", "upcoming", "ended"}:
+            progress_targets = []
+        if progress_targets:
+            progress_q = Q()
+            for target in progress_targets:
+                progress_q |= _progress_filter_q(target, now=now)
+            qs = qs.filter(progress_q)
+
+        budget_lo = _parse_budget_bound(budget_min)
+        budget_hi = _parse_budget_bound(budget_max)
+        if budget_lo is not None or budget_hi is not None:
+            amount_filters: dict = {"budget_amount__isnull": False}
+            if budget_lo is not None:
+                amount_filters["budget_amount__gte"] = budget_lo
+            if budget_hi is not None:
+                amount_filters["budget_amount__lte"] = budget_hi
+            qs = qs.filter(Exists(NoticeParsed.objects.filter(notice_raw_id=OuterRef("pk"), **amount_filters)))
 
         site_counts: list[dict[str, Any]] = []
+        progress_target = progress_targets[0] if len(progress_targets) == 1 else None
         if progress_target in {"ongoing", "upcoming"}:
             # 进度随时间变化，短缓存即可
             counts_key = (
@@ -2079,7 +2386,8 @@ def notice_list(request):
                 f"{progress_target}:{parse_status}:{region_name}:{search}:"
                 f"{','.join(notice_kinds)}:{project_code}:{project_name}:{buyer_name}:"
                 f"{supplier_name}:{goods_name}:{publish_from}:{publish_to}:"
-                f"{start_from}:{start_to}:{end_from}:{end_to}"
+                f"{start_from}:{start_to}:{end_from}:{end_to}:"
+                f"{procurement_mode}:{budget_min}:{budget_max}"
             )
             now_mono = time.monotonic()
             hit = _site_counts_cache.get(counts_key)
@@ -2096,15 +2404,18 @@ def notice_list(request):
         if site_id:
             qs = qs.filter(site_id=site_id)
 
+        has_budget = budget_lo is not None or budget_hi is not None
         has_filter = bool(
             site_id
             or parse_status
             or region_name
             or search
             or notice_kinds
+            or procurement_mode
             or field_q is not None
             or day_q is not None
-            or progress_target
+            or progress_targets
+            or has_budget
         )
         # 无筛选 / 常见轻量筛（日期、站点、类型）短缓存 COUNT，避免重复慢聚合
         light_only = (
@@ -2114,7 +2425,9 @@ def notice_list(request):
             or region_name
             or search
             or field_q is not None
-            or progress_target
+            or progress_targets
+            or procurement_mode
+            or has_budget
         )
         if not has_filter:
             total = _cached_raw_total()
@@ -2122,14 +2435,16 @@ def notice_list(request):
             kinds_key = ",".join(notice_kinds) if notice_kinds else ""
             total = _cached_filtered_total(
                 f"list:{site_id}:{kinds_key}:{publish_from}:{publish_to}:{start_from}:{start_to}:{end_from}:{end_to}",
-                qs.count,
+                lambda: _count_unordered(qs),
             )
         elif progress_target in {"ongoing", "upcoming"} and site_counts and not site_id:
             total = sum(int(item.get("count") or 0) for item in site_counts)
         else:
-            total = qs.count()
-        offset = (page - 1) * page_size
-        page_rows = list(qs[offset : offset + page_size])
+            total = _count_unordered(qs)
+        # 取页数据时再排序；后半段/末页走反向 OFFSET，避免深分页扫全表
+        page, page_rows = _fetch_publish_sorted_page(
+            qs, page=page, page_size=page_size, total=total, sort="-publishTime"
+        )
         parsed_map = _load_parsed_map([r.id for r in page_rows])
         items = _attach_result_tags(
             _attach_sibling_kinds(

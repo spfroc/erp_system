@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { FileText, RefreshCw, Search, X } from "lucide-react";
+import { FileText, Search, X } from "lucide-react";
 import { backendApiUrl } from "./apiConfig";
 import { DateTimeField } from "./DateTimeField";
 import { AuthExpiredError } from "./db";
-import { CopyableLine, Pagination, SearchField } from "./listUi";
+import { CopyableLine, Pagination } from "./listUi";
 import {
   fetchNoticeDetail,
   NoticeDetailModal,
   type NoticeDetail,
   type NoticeListItem,
 } from "./NoticeDetailModal";
-import { NoticeKindMultiSelect } from "./noticeKindMultiSelect";
-
 export type { NoticeDetail, NoticeListItem };
 
+type HallTabId = "opportunity" | "result" | "intent";
+
 type NoticeQuery = {
+  hallTab: HallTabId;
   search: string;
   projectCode: string;
   projectName: string;
@@ -22,10 +23,12 @@ type NoticeQuery = {
   supplierName: string;
   goodsName: string;
   siteId: string;
-  noticeKinds: string[];
+  procurementMode: string;
+  resultKind: string;
   regionName: string;
   parseStatus: string;
   progress: string;
+  budgetRange: string;
   publishDateFrom: string;
   publishDateTo: string;
   startDateFrom: string;
@@ -34,16 +37,108 @@ type NoticeQuery = {
   endDateTo: string;
 };
 
-function defaultPublishFrom() {
-  const date = new Date();
-  date.setDate(date.getDate() - 29);
+type ChipOption = { value: string; label: string };
+
+const HALL_TABS: Array<{
+  id: HallTabId;
+  label: string;
+  noticeKinds: string;
+  progressDefault: string;
+  kindLabel: string;
+  kindChips: ChipOption[] | null;
+  kindMode: "procurementMode" | "resultKind" | "";
+}> = [
+  {
+    id: "opportunity",
+    label: "商机大厅",
+    noticeKinds: "采购公告,竞价公告,询比公告,更正公告,单一来源公示,竞价项目",
+    progressDefault: "ongoing,upcoming,ended",
+    kindLabel: "采购方式",
+    kindChips: [
+      { value: "", label: "全部" },
+      { value: "竞价", label: "竞价" },
+      { value: "反拍", label: "反拍" },
+      { value: "询比", label: "询比" },
+      { value: "招标", label: "招标" },
+    ],
+    kindMode: "procurementMode",
+  },
+  {
+    id: "result",
+    label: "公告大厅",
+    noticeKinds: "成交公告,成交结果公告,结果公告,失败公告,终止公告,废标公告",
+    progressDefault: "",
+    kindLabel: "公告类型",
+    kindChips: [
+      { value: "", label: "全部" },
+      { value: "成交", label: "成交" },
+      { value: "失败", label: "失败" },
+    ],
+    kindMode: "resultKind",
+  },
+  {
+    id: "intent",
+    label: "采购意向",
+    noticeKinds: "意向公开",
+    progressDefault: "",
+    kindLabel: "",
+    kindChips: null,
+    kindMode: "",
+  },
+];
+
+const RESULT_KIND_MAP: Record<string, string> = {
+  成交: "成交公告,成交结果公告,结果公告",
+  失败: "失败公告,终止公告,废标公告",
+};
+
+const PROGRESS_CHIPS: ChipOption[] = [
+  { value: "", label: "全部" },
+  { value: "upcoming", label: "未开始" },
+  { value: "ongoing", label: "进行中" },
+  { value: "ended", label: "已结束" },
+];
+
+const BUDGET_CHIPS: ChipOption[] = [
+  { value: "", label: "全部" },
+  { value: "0-50000", label: "5万以下" },
+  { value: "50000-100000", label: "5-10万" },
+  { value: "100000-500000", label: "10-50万" },
+  { value: "500000-", label: "50万以上" },
+];
+
+function formatYmd(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
+function monthsAgoYmd(months: number) {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setMonth(date.getMonth() - months);
+  return formatYmd(date);
+}
+
+function defaultPublishFrom() {
+  // 默认近一个月
+  return monthsAgoYmd(1);
+}
+
+function publishLookbackFloorYmd() {
+  // 最多查询近半年
+  return monthsAgoYmd(6);
+}
+
+function clampPublishDateFrom(value: string) {
+  const floor = publishLookbackFloorYmd();
+  const raw = (value || "").trim() || defaultPublishFrom();
+  return raw < floor ? floor : raw;
+}
+
 const EMPTY_NOTICE_QUERY: NoticeQuery = {
+  hallTab: "opportunity",
   search: "",
   projectCode: "",
   projectName: "",
@@ -51,10 +146,12 @@ const EMPTY_NOTICE_QUERY: NoticeQuery = {
   supplierName: "",
   goodsName: "",
   siteId: "",
-  noticeKinds: [],
+  procurementMode: "",
+  resultKind: "",
   regionName: "",
   parseStatus: "",
   progress: "",
+  budgetRange: "",
   // 默认近 30 天，避免无日期条件扫全表
   publishDateFrom: defaultPublishFrom(),
   publishDateTo: "",
@@ -63,6 +160,24 @@ const EMPTY_NOTICE_QUERY: NoticeQuery = {
   endDateFrom: "",
   endDateTo: "",
 };
+
+function currentHallTab(hallTab: HallTabId) {
+  return HALL_TABS.find((tab) => tab.id === hallTab) || HALL_TABS[0];
+}
+
+function resolveNoticeKinds(filters: NoticeQuery) {
+  const tab = currentHallTab(filters.hallTab);
+  if (tab.kindMode === "resultKind" && filters.resultKind && RESULT_KIND_MAP[filters.resultKind]) {
+    return RESULT_KIND_MAP[filters.resultKind];
+  }
+  return tab.noticeKinds;
+}
+
+function resolveProgress(filters: NoticeQuery) {
+  const tab = currentHallTab(filters.hallTab);
+  if (filters.progress) return filters.progress;
+  return tab.progressDefault;
+}
 
 function NoticeClearable({
   value,
@@ -208,13 +323,13 @@ export function Notices({
   const [items, setItems] = useState<NoticeListItem[]>([]);
   const [sites, setSites] = useState<SiteOption[]>([]);
   const [siteCountsTotal, setSiteCountsTotal] = useState<number | null>(null);
-  const [noticeKinds, setNoticeKinds] = useState<string[]>([]);
   const [regionNames, setRegionNames] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<NoticeDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
   const page = request.page;
+  const activeHallTab = currentHallTab(draft.hallTab);
   const patchDraft = useCallback((patch: Partial<NoticeQuery>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
   }, []);
@@ -225,12 +340,42 @@ export function Notices({
   }, []);
 
   const runQuery = useCallback(() => {
-    applyQuery({ ...draft }, 1);
+    const publishDateFrom = clampPublishDateFrom(draft.publishDateFrom);
+    const next = { ...draft, publishDateFrom };
+    if (next.publishDateTo && next.publishDateTo < publishDateFrom) {
+      next.publishDateTo = publishDateFrom;
+    }
+    applyQuery(next, 1);
   }, [applyQuery, draft]);
 
   const clearFilters = useCallback(() => {
-    applyQuery({ ...EMPTY_NOTICE_QUERY }, 1);
-  }, [applyQuery]);
+    applyQuery({ ...EMPTY_NOTICE_QUERY, hallTab: draft.hallTab }, 1);
+  }, [applyQuery, draft.hallTab]);
+
+  const switchHallTab = useCallback(
+    (hallTab: HallTabId) => {
+      if (hallTab === draft.hallTab) return;
+      applyQuery(
+        {
+          ...draft,
+          hallTab,
+          progress: "",
+          procurementMode: "",
+          resultKind: "",
+          siteId: "",
+        },
+        1,
+      );
+    },
+    [applyQuery, draft],
+  );
+
+  const applyChip = useCallback(
+    (patch: Partial<NoticeQuery>) => {
+      applyQuery({ ...draft, ...patch }, 1);
+    },
+    [applyQuery, draft],
+  );
 
   const load = useCallback(async () => {
     const filters = request.filters;
@@ -247,10 +392,20 @@ export function Notices({
       if (filters.supplierName.trim()) params.set("supplierName", filters.supplierName.trim());
       if (filters.goodsName.trim()) params.set("goodsName", filters.goodsName.trim());
       if (filters.siteId) params.set("siteId", filters.siteId);
-      if (filters.noticeKinds.length) params.set("noticeKinds", filters.noticeKinds.join(","));
+      const noticeKinds = resolveNoticeKinds(filters);
+      if (noticeKinds) params.set("noticeKinds", noticeKinds);
+      if (filters.hallTab === "opportunity" && filters.procurementMode) {
+        params.set("procurementMode", filters.procurementMode);
+      }
       if (filters.regionName) params.set("regionName", filters.regionName);
       if (filters.parseStatus) params.set("parseStatus", filters.parseStatus);
-      if (filters.progress) params.set("progress", filters.progress);
+      const progress = resolveProgress(filters);
+      if (progress) params.set("progress", progress);
+      if (filters.budgetRange) {
+        const [min, max = ""] = String(filters.budgetRange).split("-");
+        if (min) params.set("budgetMin", min);
+        if (max) params.set("budgetMax", max);
+      }
       if (filters.publishDateFrom) params.set("publishDateFrom", filters.publishDateFrom);
       if (filters.publishDateTo) params.set("publishDateTo", filters.publishDateTo);
       if (filters.startDateFrom) params.set("startDateFrom", filters.startDateFrom);
@@ -273,18 +428,13 @@ export function Notices({
       } else {
         setSiteCountsTotal(null);
       }
-      const kinds = data.noticeKinds || [];
-      setNoticeKinds(kinds);
       const regions = data.regionNames || [];
       setRegionNames(regions);
-      const nextKinds = filters.noticeKinds.filter((kind) => kinds.length === 0 || kinds.includes(kind));
-      const kindInvalid = nextKinds.length !== filters.noticeKinds.length;
       const regionInvalid = Boolean(filters.regionName) && (regions.length === 0 || !regions.includes(filters.regionName));
-      if (kindInvalid || regionInvalid) {
+      if (regionInvalid) {
         const cleaned = {
           ...filters,
-          noticeKinds: nextKinds,
-          regionName: regionInvalid ? "" : filters.regionName,
+          regionName: "",
         };
         setDraft(cleaned);
         setRequest((prev) => ({ ...prev, filters: cleaned }));
@@ -324,34 +474,29 @@ export function Notices({
       <div className="panel">
         <div className="page-toolbar">
           <div className="page-toolbar-tabs">
-            <div className="segmented" role="tablist" aria-label="公告进度">
-              {[
-                { id: "", label: "全部" },
-                { id: "ongoing", label: "进行中" },
-                { id: "upcoming", label: "未开始" },
-                { id: "ended", label: "已截止" },
-              ].map((item) => (
+            <div className="segmented" role="tablist" aria-label="商机页签">
+              {HALL_TABS.map((tab) => (
                 <button
-                  key={item.id || "all"}
+                  key={tab.id}
                   type="button"
-                  className={draft.progress === item.id ? "active" : ""}
-                  onClick={() => {
-                    applyQuery({ ...draft, progress: item.id }, 1);
-                  }}
+                  className={draft.hallTab === tab.id ? "active" : ""}
+                  onClick={() => switchHallTab(tab.id)}
                 >
-                  {item.label}
+                  {tab.label}
                 </button>
               ))}
             </div>
-            {(draft.progress === "ongoing" || draft.progress === "upcoming") &&
-            sites.some((site) => typeof site.count === "number") ? (
-              <div className="segmented" role="tablist" aria-label="采集平台">
+          </div>
+        </div>
+        <div className="notice-filters">
+          <div className="notice-chip-filters">
+            <div className="notice-chip-row">
+              <span className="notice-chip-label">采购平台</span>
+              <div className="notice-chip-list">
                 <button
                   type="button"
-                  className={!draft.siteId ? "active" : ""}
-                  onClick={() => {
-                    applyQuery({ ...draft, siteId: "", noticeKinds: [], regionName: "" }, 1);
-                  }}
+                  className={`notice-chip${!draft.siteId ? " active" : ""}`}
+                  onClick={() => applyChip({ siteId: "", regionName: "" })}
                 >
                   全部{siteCountsTotal != null ? ` ${siteCountsTotal}` : ""}
                 </button>
@@ -359,63 +504,78 @@ export function Notices({
                   <button
                     key={site.id}
                     type="button"
-                    className={draft.siteId === site.id ? "active" : ""}
-                    onClick={() => {
-                      applyQuery({ ...draft, siteId: site.id, noticeKinds: [], regionName: "" }, 1);
-                    }}
+                    className={`notice-chip${draft.siteId === site.id ? " active" : ""}`}
+                    onClick={() => applyChip({ siteId: site.id, regionName: "" })}
                   >
                     {site.label}
                     {typeof site.count === "number" ? ` ${site.count}` : ""}
                   </button>
                 ))}
               </div>
+            </div>
+            {activeHallTab.kindChips ? (
+              <div className="notice-chip-row">
+                <span className="notice-chip-label">{activeHallTab.kindLabel}</span>
+                <div className="notice-chip-list">
+                  {activeHallTab.kindChips.map((chip) => {
+                    const active =
+                      activeHallTab.kindMode === "procurementMode"
+                        ? draft.procurementMode === chip.value
+                        : draft.resultKind === chip.value;
+                    return (
+                      <button
+                        key={`${activeHallTab.kindMode}-${chip.value || "all"}`}
+                        type="button"
+                        className={`notice-chip${active ? " active" : ""}`}
+                        onClick={() =>
+                          applyChip(
+                            activeHallTab.kindMode === "procurementMode"
+                              ? { procurementMode: chip.value }
+                              : { resultKind: chip.value },
+                          )
+                        }
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             ) : null}
-          </div>
-          <div className="page-toolbar-actions">
-            <SearchField
-              value={draft.search}
-              onChange={(value) => patchDraft({ search: value })}
-              onSubmit={runQuery}
-              clearReveal="hover"
-              placeholder="搜索标题、项目编号、采购单位、供应商"
-              className="notice-title-search"
-            />
-            <button className="ghost" type="button" onClick={() => void load()} disabled={loading}>
-              <RefreshCw size={16} />
-              刷新
-            </button>
-          </div>
-        </div>
-        <div className="notice-filters">
-          <div className="notice-filters-row notice-filters-kinds">
-            <NoticeKindMultiSelect
-              options={noticeKinds}
-              value={draft.noticeKinds}
-              onChange={(next) => patchDraft({ noticeKinds: next })}
-            />
+            {draft.hallTab === "opportunity" ? (
+              <div className="notice-chip-row">
+                <span className="notice-chip-label">状态</span>
+                <div className="notice-chip-list">
+                  {PROGRESS_CHIPS.map((chip) => (
+                    <button
+                      key={chip.value || "all"}
+                      type="button"
+                      className={`notice-chip${draft.progress === chip.value ? " active" : ""}`}
+                      onClick={() => applyChip({ progress: chip.value })}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="notice-chip-row">
+              <span className="notice-chip-label">采购预算</span>
+              <div className="notice-chip-list">
+                {BUDGET_CHIPS.map((chip) => (
+                  <button
+                    key={chip.value || "all"}
+                    type="button"
+                    className={`notice-chip${draft.budgetRange === chip.value ? " active" : ""}`}
+                    onClick={() => applyChip({ budgetRange: chip.value })}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
           <div className="notice-filters-row notice-filters-selects">
-            <label className="orders-filter-field">
-              <span>站点</span>
-              <NoticeClearable
-                value={draft.siteId}
-                clearLabel="清空站点"
-                variant="select"
-                onClear={() => patchDraft({ siteId: "", noticeKinds: [], regionName: "" })}
-              >
-                <select
-                  value={draft.siteId}
-                  onChange={(event) => patchDraft({ siteId: event.target.value, noticeKinds: [], regionName: "" })}
-                >
-                  <option value="">全部站点</option>
-                  {sites.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      {typeof site.count === "number" ? `${site.label}（${site.count}）` : site.label}
-                    </option>
-                  ))}
-                </select>
-              </NoticeClearable>
-            </label>
             <label className="orders-filter-field">
               <span>区域</span>
               <NoticeClearable value={draft.regionName} clearLabel="清空区域" variant="select" onClear={() => patchDraft({ regionName: "" })}>
@@ -429,17 +589,35 @@ export function Notices({
                 </select>
               </NoticeClearable>
             </label>
-            <label className="orders-filter-field">
-              <span>解析状态</span>
-              <NoticeClearable value={draft.parseStatus} clearLabel="清空解析状态" variant="select" onClear={() => patchDraft({ parseStatus: "" })}>
-                <select value={draft.parseStatus} onChange={(event) => patchDraft({ parseStatus: event.target.value })}>
-                  <option value="">全部解析状态</option>
-                  <option value="pending">待解析</option>
-                  <option value="parsed">已解析</option>
-                  <option value="parse_fail">解析失败</option>
-                  <option value="skipped">已跳过</option>
-                </select>
-              </NoticeClearable>
+            <label className="orders-filter-field notice-date-range-field">
+              <span>发布日期（默认近1个月，最多半年）</span>
+              <div className="notice-date-range-inputs">
+                <NoticeClearable
+                  value={draft.publishDateFrom}
+                  clearLabel="清空发布开始日期"
+                  onClear={() => patchDraft({ publishDateFrom: defaultPublishFrom() })}
+                >
+                  <DateTimeField
+                    mode="date"
+                    format="iso"
+                    value={draft.publishDateFrom}
+                    onChange={(value) => patchDraft({ publishDateFrom: clampPublishDateFrom(value) })}
+                    placeholder="开始日期"
+                    ariaLabel="发布开始日期"
+                  />
+                </NoticeClearable>
+                <span className="notice-date-range-sep">至</span>
+                <NoticeClearable value={draft.publishDateTo} clearLabel="清空发布结束日期" onClear={() => patchDraft({ publishDateTo: "" })}>
+                  <DateTimeField
+                    mode="date"
+                    format="iso"
+                    value={draft.publishDateTo}
+                    onChange={(value) => patchDraft({ publishDateTo: value })}
+                    placeholder="结束日期"
+                    ariaLabel="发布结束日期"
+                  />
+                </NoticeClearable>
+              </div>
             </label>
           </div>
           <div className="notice-filters-row notice-filters-texts">
@@ -509,86 +687,6 @@ export function Notices({
               </NoticeClearable>
             </label>
           </div>
-          <div className="notice-filters-row notice-filters-dates">
-            <label className="orders-filter-field notice-date-range-field">
-              <span>发布日期</span>
-              <div className="notice-date-range-inputs">
-                <NoticeClearable value={draft.publishDateFrom} clearLabel="清空发布开始日期" onClear={() => patchDraft({ publishDateFrom: "" })}>
-                  <DateTimeField
-                    mode="date"
-                    format="iso"
-                    value={draft.publishDateFrom}
-                    onChange={(value) => patchDraft({ publishDateFrom: value })}
-                    placeholder="开始日期"
-                    ariaLabel="发布开始日期"
-                  />
-                </NoticeClearable>
-                <span className="notice-date-range-sep">至</span>
-                <NoticeClearable value={draft.publishDateTo} clearLabel="清空发布结束日期" onClear={() => patchDraft({ publishDateTo: "" })}>
-                  <DateTimeField
-                    mode="date"
-                    format="iso"
-                    value={draft.publishDateTo}
-                    onChange={(value) => patchDraft({ publishDateTo: value })}
-                    placeholder="结束日期"
-                    ariaLabel="发布结束日期"
-                  />
-                </NoticeClearable>
-              </div>
-            </label>
-            <label className="orders-filter-field notice-date-range-field">
-              <span>开始日期</span>
-              <div className="notice-date-range-inputs">
-                <NoticeClearable value={draft.startDateFrom} clearLabel="清空开始时间起" onClear={() => patchDraft({ startDateFrom: "" })}>
-                  <DateTimeField
-                    mode="date"
-                    format="iso"
-                    value={draft.startDateFrom}
-                    onChange={(value) => patchDraft({ startDateFrom: value })}
-                    placeholder="开始日期"
-                    ariaLabel="开始时间起"
-                  />
-                </NoticeClearable>
-                <span className="notice-date-range-sep">至</span>
-                <NoticeClearable value={draft.startDateTo} clearLabel="清空开始时间止" onClear={() => patchDraft({ startDateTo: "" })}>
-                  <DateTimeField
-                    mode="date"
-                    format="iso"
-                    value={draft.startDateTo}
-                    onChange={(value) => patchDraft({ startDateTo: value })}
-                    placeholder="结束日期"
-                    ariaLabel="开始时间止"
-                  />
-                </NoticeClearable>
-              </div>
-            </label>
-            <label className="orders-filter-field notice-date-range-field">
-              <span>结束日期</span>
-              <div className="notice-date-range-inputs">
-                <NoticeClearable value={draft.endDateFrom} clearLabel="清空结束时间起" onClear={() => patchDraft({ endDateFrom: "" })}>
-                  <DateTimeField
-                    mode="date"
-                    format="iso"
-                    value={draft.endDateFrom}
-                    onChange={(value) => patchDraft({ endDateFrom: value })}
-                    placeholder="开始日期"
-                    ariaLabel="结束时间起"
-                  />
-                </NoticeClearable>
-                <span className="notice-date-range-sep">至</span>
-                <NoticeClearable value={draft.endDateTo} clearLabel="清空结束时间止" onClear={() => patchDraft({ endDateTo: "" })}>
-                  <DateTimeField
-                    mode="date"
-                    format="iso"
-                    value={draft.endDateTo}
-                    onChange={(value) => patchDraft({ endDateTo: value })}
-                    placeholder="结束日期"
-                    ariaLabel="结束时间止"
-                  />
-                </NoticeClearable>
-              </div>
-            </label>
-          </div>
           <div className="notice-filters-actions">
             <button className="ghost" type="button" onClick={clearFilters} disabled={loading}>
               清除
@@ -634,7 +732,14 @@ export function Notices({
                       onOpen={
                         item.projectCode
                           ? () => {
-                              applyQuery({ ...EMPTY_NOTICE_QUERY, projectCode: item.projectCode || "" }, 1);
+                              applyQuery(
+                                {
+                                  ...EMPTY_NOTICE_QUERY,
+                                  hallTab: draft.hallTab,
+                                  projectCode: item.projectCode || "",
+                                },
+                                1,
+                              );
                             }
                           : undefined
                       }

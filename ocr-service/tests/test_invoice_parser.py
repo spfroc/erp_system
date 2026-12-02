@@ -6,7 +6,7 @@ def test_parse_invoice_text_extracts_core_fields():
     电子发票（增值税专用发票）
     发票号码：26372000002896402906
     开票日期：2026年06月17日
-    购 名称：郓城金木商贸销售有限公司 销 名称：山东壹知产数字科技有限公司
+    购 名称：郓城金木商贸销售有限公司 销 名称：壹采（山东）数字科技有限公司
     买 售
     方 方
     信 统一社会信用代码/纳税人识别号：91371725MA3WE8QPXA 信 统一社会信用代码/纳税人识别号：91370103MA3T1BXA6N
@@ -21,7 +21,7 @@ def test_parse_invoice_text_extracts_core_fields():
     assert result["invoice_date"] == "2026-06-17"
     assert result["buyer_name"] == "郓城金木商贸销售有限公司"
     assert result["buyer_tax_no"] == "91371725MA3WE8QPXA"
-    assert result["seller_name"] == "山东壹知产数字科技有限公司"
+    assert result["seller_name"] == "壹采（山东）数字科技有限公司"
     assert result["seller_tax_no"] == "91370103MA3T1BXA6N"
     assert result["amount_without_tax"] == 12831.86
     assert result["tax_amount"] == 1668.14
@@ -73,7 +73,7 @@ def test_parse_invoice_text_collapses_doubled_glyphs():
 
     assert result["invoice_no"] == "26377000000453312482"
     assert result["invoice_date"] == "2026-08-05"
-    assert result["buyer_name"] == "山东壹知产数字科技有限公司"
+    assert result["buyer_name"] == "壹采（山东）数字科技有限公司"
     assert result["buyer_tax_no"] == "91370103MA3T1BXA6N"
     assert result["seller_name"] == "济南美的智慧家居有限公司"
     assert result["seller_tax_no"] == "91370112MA7M9D1B0F"
@@ -98,7 +98,7 @@ def test_parse_invoice_text_reads_unstructured_footer_fields():
 价税合计（大写） （小写）
 26342000002315877286
 2026年07月22日
-山东壹知产数字科技有限公司 安徽中圣包装材料有限公司
+壹采（山东）数字科技有限公司 安徽中圣包装材料有限公司
 91370103MA3T1BXA6N 91340100MA2MXB4R79
 ¥93.72 ¥12.18
 壹佰零伍圆玖角整 ¥105.90
@@ -108,7 +108,7 @@ def test_parse_invoice_text_reads_unstructured_footer_fields():
 
     assert result["invoice_no"] == "26342000002315877286"
     assert result["invoice_date"] == "2026-07-22"
-    assert result["buyer_name"] == "山东壹知产数字科技有限公司"
+    assert result["buyer_name"] == "壹采（山东）数字科技有限公司"
     assert result["seller_name"] == "安徽中圣包装材料有限公司"
     assert result["buyer_tax_no"] == "91370103MA3T1BXA6N"
     assert result["seller_tax_no"] == "91340100MA2MXB4R79"
@@ -124,7 +124,7 @@ def test_parse_invoice_text_reads_wrapped_multi_product_lines():
 电子发票（增值税专用发票）
 发票号码：26372000003722683666
 开票日期：2026年07月30日
-购 名称：青岛国易采购服务有限公司 销 名称：山东壹知产数字科技有限公司
+购 名称：青岛国易采购服务有限公司 销 名称：壹采（山东）数字科技有限公司
 买 售
 方 方
 信 统一社会信用代码/纳税人识别号：91370281MAK3F5MQ4E 信 统一社会信用代码/纳税人识别号：91370103MA3T1BXA6N
@@ -197,7 +197,7 @@ def test_parse_invoice_text_reads_doubled_glyph_line_items():
 """
     result = parse_invoice_text(text)
     assert result["invoice_no"] == "26377000000499954595"
-    assert result["buyer_name"] == "山东壹知产数字科技有限公司"
+    assert result["buyer_name"] == "壹采（山东）数字科技有限公司"
     assert result["seller_name"] == "济南美的智慧家居有限公司"
     assert len(result["line_items"]) == 3
     assert result["line_items"][0]["quantity"] == 4
@@ -213,7 +213,7 @@ def test_parse_invoice_text_reads_battery_section_unit():
 电子发票（增值税专用发票）
 发票号码：26372000004069009306
 开票日期：2026年08月19日
-购 名称：山东壹知产数字科技有限公司 销 名称：山东泉世信息技术有限公司
+购 名称：壹采（山东）数字科技有限公司 销 名称：山东泉世信息技术有限公司
 买 售
 方 方
 信 统一社会信用代码/纳税人识别号：91370103MA3T1BXA6N 信 统一社会信用代码/纳税人识别号：91370102MAE593JEX7
@@ -229,7 +229,7 @@ def test_parse_invoice_text_reads_battery_section_unit():
 """
     result = parse_invoice_text(text)
     assert result["invoice_no"] == "26372000004069009306"
-    assert result["buyer_name"] == "山东壹知产数字科技有限公司"
+    assert result["buyer_name"] == "壹采（山东）数字科技有限公司"
     assert result["seller_name"] == "山东泉世信息技术有限公司"
     assert result["amount_without_tax"] == 31858.41
     assert result["tax_amount"] == 4141.59
@@ -250,7 +250,7 @@ def test_parse_invoice_text_fallback_unknown_unit():
 电子发票（增值税专用发票）
 发票号码：26372000004069009999
 开票日期：2026年08月19日
-购 名称：山东壹知产数字科技有限公司 销 名称：山东泉世信息技术有限公司
+购 名称：壹采（山东）数字科技有限公司 销 名称：山东泉世信息技术有限公司
 项目名称 规格型号 单 位 数 量 单 价 金 额 税率/征收率 税 额
 *日用杂品*测试商品 XYZ-1 捆 3 10.00 30.00 13% 3.90
 合 计 ¥30.00 ¥3.90
@@ -269,7 +269,7 @@ def test_parse_invoice_text_reads_ream_unit_line_items():
 电子发票（增值税专用发票）
 发票号码：26372000004651102726
 开票日期：2026年09月20日
-购 名称：济南泉易采科技投资发展有限公司 销 名称：山东壹知产数字科技有限公司
+购 名称：济南泉易采科技投资发展有限公司 销 名称：壹采（山东）数字科技有限公司
 买 售
 方 方
 信 统一社会信用代码/纳税人识别号：91370102MAEL8FJM70 信 统一社会信用代码/纳税人识别号：91370103MA3T1BXA6N
@@ -316,7 +316,7 @@ def test_parse_invoice_text_keeps_items_after_first_page_total():
 发票号码：26372000005185906171
 开票日期：2026年10月21日
 共2页 第1页
-购 名称：青岛国易采购服务有限公司 销 名称：山东壹知产数字科技有限公司
+购 名称：青岛国易采购服务有限公司 销 名称：壹采（山东）数字科技有限公司
 项目名称 规格型号 单 位 数 量 单 价 金 额 税率/征收率 税 额
 *计算机外部设备*闪迪 3.0 U盘 CZ410 个 6 46.0176991150442 276.11 13% 35.89
 64GB USB3.0 U盘 CZ410 酷邃 读速

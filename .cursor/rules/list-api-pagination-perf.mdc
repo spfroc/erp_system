@@ -1,0 +1,52 @@
+---
+description: 列表接口深分页/末页慢、大 OFFSET、COUNT 拖慢时的后端性能约定；官网/Portal/后台公告及同类 page/page_size 列表适用
+globs: backend/**/*.py
+alwaysApply: false
+---
+
+# 列表接口分页性能约定
+
+当列表接口出现「前几页还行、末页/深页极慢」（Network 里大 `page` 耗时飙升）时，按下列顺序处理；参考实现：`backend/apps/data_store/notice_views.py` 的 `_notice_page_window` / `_fetch_publish_sorted_page`。
+
+## 典型症状
+
+- 点「末页」或跳到大页码：响应从亚秒级升到数秒～十余秒，payload 并不更大
+- SQL 带 `ORDER BY … LIMIT n OFFSET 很大`，数据库扫过前面所有行
+- `COUNT(*)` 与带排序的同一 queryset 一起跑，总数统计被 `ORDER BY`/注解拖慢
+
+## 必须做
+
+1. **先 COUNT 再取页**：`total` 用无排序 queryset（`order_by()` 清空后再 count）；取页数据再 `order_by`
+2. **页码钳制**：`page` 超出 `ceil(total/page_size)` 时钳回末页，禁止对超大无效 OFFSET 空跑
+3. **后半段反向取数**：当 `offset > total - offset - page_size`（更靠近末尾）时，用相反排序 + 更小 OFFSET 取页，再在内存中反转，保证与正向排序结果一致
+4. **筛选先收敛**：日期/站点/类型等可索引条件先于关键词、相关子查询；避免为类型兜底全表扫解析表
+5. **热路径短缓存**：稳定的全表/轻量筛选 `COUNT` 可短 TTL 缓存；进度等随时间变的条件勿长缓存
+
+## 推荐形态
+
+```python
+# 1) 无序 COUNT
+total = qs.order_by().count()  # 或专用 _count_unordered
+
+# 2) 钳页 + 择短边 OFFSET
+page, start, count = page_window(page, page_size, total)
+if start > max(0, total - start - count):
+    rows = list(qs.order_by(正向的反序)[total - start - count : ...][::-1])
+else:
+    rows = list(qs.order_by(正向)[start : start + count])
+```
+
+响应里的 `page` 必须是钳制后的值，便于前端与真实末页对齐。
+
+## 明确禁止
+
+- 对可能上万行的列表只写 `qs[offset:offset+size]`，却提供「末页」按钮且不处理深 OFFSET
+- 用带 `ORDER BY` / 排序注解的 queryset 做 `COUNT`
+- 前端用错误的 `total` 算出超大末页后，后端仍原样执行该 OFFSET
+- 宣称「已优化」却未对末页/深页做真实耗时对比
+
+## 验收
+
+- 前几页、中间页、末页、故意超大 `page` 各测一次
+- 末页与第 1 页同量级（通常亚秒～约 1s，视筛选复杂度）；超大页应钳制且不比末页更慢
+- 有筛选时确认 `total` 与当前筛选条件一致，避免末页页码虚高

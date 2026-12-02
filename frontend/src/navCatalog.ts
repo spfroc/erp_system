@@ -24,6 +24,7 @@ import {
   Truck,
   Users,
   WalletCards,
+  Wrench,
 } from "lucide-react";
 import type { NavCategory, NavGroup, NavMenuItem, PermissionKey } from "./types";
 
@@ -65,6 +66,8 @@ export type CatalogViewId =
   | "collectionAccounts"
   | "optionSettings"
   | "devOps"
+  | "adminTools"
+  | "customerDuplicateScreen"
   | "assistant"
   | "menuSettings"
   | "access";
@@ -101,6 +104,7 @@ export const NAV_ICON_MAP = {
   BadgeCheck,
   Timer,
   LayoutList,
+  Wrench,
 } as const;
 
 export interface ViewCatalogEntry {
@@ -148,6 +152,8 @@ export const VIEW_CATALOG: ViewCatalogEntry[] = [
   { viewId: "collectionAccounts", label: "收款账号管理", iconKey: "Banknote", permission: "user.manage" },
   { viewId: "optionSettings", label: "选项管理", iconKey: "BadgeCheck", permission: "user.manage" },
   { viewId: "devOps", label: "定时任务", iconKey: "Timer", permission: "dev.ops.view" },
+  { viewId: "adminTools", label: "小工具", iconKey: "Wrench", permission: "adminTool.view" },
+  { viewId: "customerDuplicateScreen", label: "客户重复性筛查", iconKey: "Wrench", permission: "customerDuplicateScreen.run" },
   { viewId: "menuSettings", label: "菜单管理", iconKey: "LayoutList", permission: "menu.view" },
   { viewId: "access", label: "用户权限", iconKey: "Users", permission: "user.manage" },
 ];
@@ -161,6 +167,7 @@ export const DEFAULT_NAV_CATEGORIES: NavCategory[] = [
   { id: "nav-cat-overview", key: "overview", label: "总览", sortOrder: 10, enabled: true },
   { id: "nav-cat-business", key: "business", label: "业务经营", sortOrder: 20, enabled: true },
   { id: "nav-cat-web", key: "web", label: "网站与公告", sortOrder: 30, enabled: true },
+  { id: "nav-cat-tools", key: "tools", label: "工具", sortOrder: 35, enabled: true },
   { id: "nav-cat-system", key: "system", label: "系统运维", sortOrder: 40, enabled: true },
 ];
 
@@ -242,6 +249,7 @@ export const DEFAULT_NAV_ITEMS: NavMenuItem[] = [
   item("nav-item-collectionAccounts", "collectionAccounts", "system", "system", 10),
   item("nav-item-optionSettings", "optionSettings", "system", "system", 20),
   item("nav-item-devOps", "devOps", "system", "system", 25),
+  item("nav-item-adminTools", "adminTools", "tools", "", 10),
   item("nav-item-menuSettings", "menuSettings", "system", "system", 30),
   item("nav-item-access", "access", "system", "system", 40),
 ];

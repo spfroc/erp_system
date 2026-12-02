@@ -73,9 +73,10 @@ const PERMISSION_OPTIONS: Array<{ id: PermissionKey; label: string }> = [
   { id: "lead.manage", label: "管理商机" },
   { id: "sensitive.view", label: "查看敏感信息" },
   { id: "profit.view", label: "查看利润" },
+  { id: "adminTool.view", label: "查看小工具" },
+  { id: "customerDuplicateScreen.run", label: "客户重复性筛查" },
   { id: "user.manage", label: "管理用户权限" },
 ];
-
 const ICON_KEYS = Object.keys(NAV_ICON_MAP);
 
 function permissionLabel(key: string) {

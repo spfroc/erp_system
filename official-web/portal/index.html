@@ -494,6 +494,14 @@
     .topbar { height: 64px; flex: 0 0 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: var(--topbar-bg); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
     .topbar h2 { margin: 0; font-size: 18px; font-weight: 750; }
     .topbar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+    .service-expiry {
+      display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+      border-radius: 999px; border: 1px solid var(--line-strong); background: #fff;
+      color: var(--muted); font-size: 12px; font-weight: 650; white-space: nowrap;
+    }
+    .service-expiry strong { color: var(--ink); font-weight: 700; }
+    .service-expiry.is-soon { border-color: rgba(215,164,65,.55); background: #fff8ea; color: #8a6414; }
+    .service-expiry.is-soon strong { color: #8a6414; }
     .msg-bell {
       position: relative; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line);
       background: #fff; color: var(--ink); display: inline-grid; place-items: center; padding: 0;
@@ -529,8 +537,9 @@
     }
     .content { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 16px 20px; }
     #panel.stats-panel { overflow: auto; display: block; width: 100%; }
-    #panel.stats-panel > .charts { height: 320px; flex: none; }
-    #panel.stats-panel > .charts .chart { height: 280px; flex: none; }
+    /* 预留标题 + X 轴日期高度，避免固定 320 裁切日期 */
+    #panel.stats-panel > .charts { height: auto; min-height: 360px; flex: none; }
+    #panel.stats-panel > .charts .chart { height: 300px; min-height: 300px; flex: none; }
     #panel.subscription-panel,
     #panel.enterprise-panel {
       overflow: auto; display: block; width: 100%;
@@ -619,10 +628,23 @@
     .metric.tone-ink strong { color: var(--chart-5); }
     .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; width: 100%; }
     .charts:has(> :only-child) { grid-template-columns: 1fr; }
-    .charts > .card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .charts > .card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 8px; }
     .chart { width: 100%; min-height: 0; }
-    .charts > .card > h3 { margin: 0 0 4px; font-size: 15px; flex: none; display: flex; align-items: center; gap: 8px; }
-    .charts > .card > h3::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: linear-gradient(135deg, var(--chart-1), var(--chart-2)); }
+    .charts > .card > h3,
+    .charts > .card .chart-card-head > h3 {
+      margin: 0 0 4px; font-size: 15px; flex: none; display: flex; align-items: center; gap: 8px;
+    }
+    .charts > .card > h3::before,
+    .charts > .card .chart-card-head > h3::before {
+      content: ""; width: 9px; height: 9px; border-radius: 3px; background: linear-gradient(135deg, var(--chart-1), var(--chart-2));
+    }
+    .chart-card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex: none; margin-bottom: 4px; flex-wrap: wrap;
+    }
+    .chart-card-head > h3 { margin: 0; }
+    .chart-period { flex: none; }
+    .chart-period button { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
     .toolbar {
       flex: none;
       display: grid;
@@ -657,6 +679,347 @@
       margin-top: 2px;
     }
     .toolbar .primary, .toolbar .ghost { width: auto; margin: 0; }
+    /* 商机寻源：对齐官网壹采寻源大厅布局 */
+    .notice-sourcing {
+      --notice-accent: #1a5fb4;
+      --notice-accent-soft: #e8f1fc;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+      gap: 0;
+    }
+    .notice-sourcing-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 0 2px 8px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 2px;
+      flex: none;
+    }
+    .sourcing-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px 18px;
+      flex-wrap: wrap;
+    }
+    .sourcing-tab {
+      border: 0;
+      background: transparent;
+      color: #666;
+      padding: 8px 2px 12px;
+      font: inherit;
+      font-size: 15px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -13px;
+    }
+    .sourcing-tab.active {
+      color: var(--notice-accent);
+      border-bottom-color: var(--notice-accent);
+      font-weight: 700;
+    }
+    .sourcing-advanced-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: center;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fafbfc;
+      min-width: 0;
+    }
+    .sourcing-filter-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      margin: 0;
+      flex: 0 1 auto;
+    }
+    .sourcing-filter-field.is-grow {
+      flex: 1 1 108px;
+    }
+    .sourcing-filter-field > span {
+      flex: none;
+      color: #74685a;
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .sourcing-filter-field > span em {
+      color: #9aa4b2;
+      font-style: normal;
+      font-weight: 400;
+      margin-left: 2px;
+      font-size: 11px;
+    }
+    .sourcing-filter-field input,
+    .sourcing-filter-field select {
+      box-sizing: border-box;
+      height: 28px;
+      min-height: 28px;
+      padding: 0 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: #fff;
+      color: #334155;
+      font: inherit;
+      font-size: 12px;
+      min-width: 0;
+    }
+    .sourcing-filter-field select[name="regionName"] {
+      width: 108px;
+    }
+    .sourcing-filter-field.is-grow input {
+      width: 100%;
+      min-width: 96px;
+    }
+    .sourcing-date-range {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .sourcing-date-range input {
+      width: 118px;
+    }
+    .sourcing-date-range-sep {
+      color: #94a3b8;
+      font-size: 12px;
+      flex: none;
+    }
+    .sourcing-filters-actions {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      margin-left: auto;
+      flex: none;
+    }
+    .sourcing-filters-actions .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      min-height: 28px;
+      padding: 0 12px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background: var(--notice-accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      width: auto;
+      margin: 0;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sourcing-filters-actions .btn.ghost {
+      background: #fff;
+      color: #456;
+      border-color: var(--line-strong);
+    }
+    .sourcing-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 0 4px;
+      padding: 4px 0 6px;
+      border-bottom: 1px solid var(--line);
+      flex: none;
+    }
+    .sourcing-filter-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: #fff;
+      color: #456;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sourcing-filter-toggle:hover {
+      border-color: var(--notice-accent);
+      color: var(--notice-accent);
+    }
+    .sourcing-filter-toggle .chevron {
+      font-size: 11px;
+      line-height: 1;
+      transition: transform .15s ease;
+    }
+    .sourcing-filter-toggle.is-open .chevron {
+      transform: rotate(180deg);
+    }
+    .sourcing-filter-summary {
+      flex: 1 1 180px;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sourcing-filters {
+      display: grid;
+      gap: 0;
+      margin: 0 0 6px;
+      padding: 2px 0 0;
+      flex: none;
+    }
+    .sourcing-filters.is-collapsed {
+      display: none;
+    }
+    .sourcing-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+    .sourcing-filter-row:has(+ .sourcing-advanced-filters) {
+      border-bottom: 0;
+      padding-bottom: 4px;
+    }
+    .sourcing-filter-row > .label {
+      flex: 0 0 64px;
+      margin: 0;
+      color: #888;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .sourcing-chips {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 2px 4px;
+      flex: 1;
+      min-width: 0;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .sourcing-chip {
+      border: 0;
+      background: transparent;
+      color: #333;
+      padding: 3px 8px;
+      border-radius: 2px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+      width: auto;
+      margin: 0;
+      min-height: 0;
+      box-shadow: none;
+      flex: none;
+      white-space: nowrap;
+    }
+    .sourcing-chip.active {
+      background: var(--notice-accent-soft);
+      color: var(--notice-accent);
+      font-weight: 650;
+    }
+    .sourcing-resultbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: nowrap;
+      margin: 4px 0 10px;
+      padding: 8px 2px;
+      color: #666;
+      font-size: 13px;
+      flex: none;
+      min-width: 0;
+      overflow-x: auto;
+    }
+    .sourcing-toolbar-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 14px 20px;
+      min-width: 0;
+      flex: 1;
+    }
+    .sourcing-sort-inline {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 4px 18px;
+      flex: none;
+    }
+    .sourcing-sort-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 0;
+      background: transparent;
+      color: #555;
+      padding: 0;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      width: auto;
+      margin: 0;
+      min-height: 0;
+      box-shadow: none;
+    }
+    .sourcing-sort-link .sort-arrow { font-size: 11px; color: #999; }
+    .sourcing-sort-link .sort-arrow.muted { opacity: 0.45; }
+    .sourcing-sort-link.active { color: var(--notice-accent); font-weight: 650; }
+    .sourcing-sort-link.active .sort-arrow { color: var(--notice-accent); }
+    .sourcing-region-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      color: #666;
+      font-size: 13px;
+      flex: none;
+      white-space: nowrap;
+    }
+    .sourcing-region-inline select {
+      min-width: 120px;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: #fff;
+    }
+    .sourcing-toolbar-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: none;
+    }
+    .sourcing-toolbar-right .pager-sep { color: #ccc; }
+    .sourcing-toolbar-right button {
+      width: 28px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0;
+      margin: 0;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #fff;
+      color: #555;
+      box-shadow: none;
+    }
+    .sourcing-toolbar-right button:disabled { opacity: 0.4; cursor: default; }
+    .sourcing-toolbar-right strong { font-variant-numeric: tabular-nums; color: #333; }
     .stats-custom-range label:has(input.date-input),
     .stats-custom-range label:has(input[data-datepicker]) {
       flex: 0 0 160px;
@@ -665,9 +1028,36 @@
     }
     @media (max-width: 1100px) {
       .toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sourcing-filter-field.is-grow {
+        flex: 1 1 140px;
+      }
+      .sourcing-filters-actions {
+        margin-left: 0;
+      }
     }
     @media (max-width: 720px) {
       .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .notice-sourcing-head { align-items: stretch; }
+      .sourcing-filter-field,
+      .sourcing-filter-field.is-grow {
+        flex: 1 1 100%;
+      }
+      .sourcing-filter-field select[name="regionName"],
+      .sourcing-date-range input,
+      .sourcing-filter-field.is-grow input {
+        flex: 1 1 auto;
+        width: 100%;
+      }
+      .sourcing-date-range {
+        flex: 1 1 auto;
+      }
+      .sourcing-filters-actions {
+        width: 100%;
+        justify-content: flex-end;
+        margin-left: 0;
+      }
+      .sourcing-filter-row { gap: 8px; }
+      .sourcing-filter-row > .label { flex-basis: 64px; }
     }
     .list-card {
       flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px;
@@ -795,9 +1185,9 @@
     }
     .notice-card-list {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       grid-auto-rows: max-content;
-      gap: 14px;
+      gap: 12px;
       padding: 4px 0 12px;
       overflow: auto;
       flex: 1 1 auto;
@@ -808,14 +1198,14 @@
     .portal-notice-card {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       width: 100%;
       min-width: 0;
       max-width: 100%;
       height: max-content;
       min-height: max-content;
       align-self: start;
-      padding: 12px;
+      padding: 10px;
       background: var(--card);
       border: 1px solid rgba(234,223,206,.95);
       border-radius: 8px;
@@ -825,7 +1215,7 @@
     }
     .portal-notice-card h3 {
       flex: 0 0 auto;
-      margin: 0; min-height: 40px; font-size: 14px; line-height: 1.4;
+      margin: 0; min-height: 36px; font-size: 13px; line-height: 1.35;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
       word-break: break-word;
     }
@@ -866,20 +1256,35 @@
     .portal-notice-fields b { color: #1a5fb4; font-weight: 700; }
     .portal-notice-meta {
       flex: 0 0 auto;
-      display: flex; flex-wrap: wrap; gap: 6px; min-width: 0;
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      max-height: 24px;
     }
     .portal-notice-meta span {
-      display: inline-flex; max-width: 100%; padding: 3px 8px; border-radius: 2px; background: #f3f6fa;
-      border: 1px solid #e4ebf3; color: var(--muted); font-size: 11px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      display: inline-flex;
+      flex: 0 0 auto;
+      max-width: 100%;
+      padding: 3px 8px;
+      border-radius: 2px;
+      background: #f3f6fa;
+      border: 1px solid #e4ebf3;
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
     }
     .portal-notice-actions {
       flex: 0 0 auto;
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr 1fr auto;
       gap: 6px;
       margin-top: auto;
       padding-top: 4px;
+    }
+    .portal-notice-actions.no-watch {
+      grid-template-columns: 1fr auto;
     }
     .portal-notice-actions .ghost {
       width: 100%;
@@ -893,6 +1298,90 @@
     .portal-notice-actions [data-role="detail"] {
       background: #f3f7fc; border-color: #c9daf0; color: #1a5fb4; font-weight: 650;
     }
+    .portal-notice-actions [data-role="watch"] {
+      background: #fff8ea; border-color: #e6c27a; color: #8a6414; font-weight: 650;
+    }
+    .portal-notice-actions [data-role="watch"].is-watched {
+      background: #f3f6f4; border-color: var(--line-strong); color: var(--muted); font-weight: 600;
+    }
+    .watch-shell { width: 100%; }
+    .watch-shell > .card.list-card {
+      display: grid; gap: 16px; padding: 22px 24px 20px; width: 100%; box-sizing: border-box;
+    }
+    .watch-shell > .card.list-card > h3 { margin: 0; font-size: 18px; }
+    .watch-shell > .card.list-card > .muted { margin: 0; }
+    .watch-toolbar {
+      display: flex; align-items: end; gap: 10px; flex-wrap: nowrap;
+      padding: 12px 14px; border-radius: 14px;
+      background: rgba(255,253,248,.72); border: 1px solid rgba(234,223,206,.9);
+    }
+    .watch-toolbar label {
+      flex: 1 1 auto; min-width: 0; margin: 0;
+    }
+    .watch-toolbar input {
+      width: 100%; min-width: 0; box-sizing: border-box;
+    }
+    .watch-toolbar-actions {
+      display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+    }
+    .watch-toolbar .ghost { width: auto; margin: 0; white-space: nowrap; }
+    .watch-list { display: grid; gap: 12px; }
+    .watch-card {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 18px;
+      align-items: center; padding: 16px 18px; border-radius: 14px;
+      border: 1px solid var(--line-strong); background: #fff; cursor: pointer; text-align: left;
+    }
+    .watch-card:hover { border-color: var(--green); background: #f5faf7; }
+    .watch-card-main { display: grid; gap: 8px; min-width: 0; }
+    .watch-card h3 { margin: 0; font-size: 15px; line-height: 1.4; }
+    .watch-card .meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
+    .watch-card .watch-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; align-self: center;
+    }
+    .watch-card .watch-actions .ghost {
+      width: auto; min-width: 118px; margin: 0; height: 34px; min-height: 34px;
+      padding: 0 12px; white-space: nowrap;
+    }
+    .watch-timeline {
+      display: grid; gap: 12px; max-height: min(62vh, 560px); overflow: auto; padding: 2px 2px 4px;
+    }
+    .modal.watch-modal { width: min(780px, 100%); }
+    .modal.watch-modal .modal-head { padding: 20px 22px 10px; }
+    .modal.watch-modal .modal-body { padding: 8px 22px 8px; }
+    .modal.watch-modal .modal-actions { padding: 12px 22px 20px; margin-top: 0; }
+    @media (max-width: 720px) {
+      .watch-toolbar { flex-wrap: wrap; }
+      .watch-toolbar label { flex: 1 1 100%; }
+      .watch-card {
+        grid-template-columns: 1fr; align-items: start;
+      }
+      .watch-card .watch-actions { width: 100%; }
+    }
+    .watch-timeline-item {
+      display: grid; gap: 6px; padding: 14px 16px; border-radius: 12px; border: 1px solid transparent;
+    }
+    .watch-shell .pager { margin-top: 4px; padding-top: 4px; }
+    .watch-timeline-item .kind-chip {
+      display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px;
+      font-size: 12px; font-weight: 650; width: fit-content;
+    }
+    .watch-timeline-item h4 {
+      margin: 0; font-size: 14px; line-height: 1.45; cursor: pointer; color: var(--ink);
+    }
+    .watch-timeline-item h4:hover { color: var(--green-dark); text-decoration: underline; }
+    .watch-timeline-item .time { color: var(--muted); font-size: 12px; }
+    .watch-tone-intent { background: #f3eefc; border-color: #d8c8f2; }
+    .watch-tone-intent .kind-chip { background: #ebe1fb; color: #5b3d9a; }
+    .watch-tone-bid { background: #eef5ff; border-color: #c7dbf7; }
+    .watch-tone-bid .kind-chip { background: #dceaff; color: #1a5fb4; }
+    .watch-tone-result { background: #eef8f1; border-color: #c7e6d0; }
+    .watch-tone-result .kind-chip { background: #d8f0e0; color: #1b6844; }
+    .watch-tone-fail { background: #fff1ef; border-color: #f0c7c1; }
+    .watch-tone-fail .kind-chip { background: #fde0db; color: #a33b2d; }
+    .watch-tone-correct { background: #fff8ea; border-color: #ead7a8; }
+    .watch-tone-correct .kind-chip { background: #f7ebcd; color: #8a6414; }
+    .watch-tone-default { background: #f6f7f8; border-color: #e4e7ea; }
+    .watch-tone-default .kind-chip { background: #ebedef; color: #556068; }
     .notice-upsell {
       margin: 0 0 12px; padding: 12px 14px; border-radius: 10px;
       border: 1px solid #f0d9a8; background: #fff8ea; color: #6b4e16; font-size: 13px; line-height: 1.5;
@@ -913,13 +1402,14 @@
       text-decoration: none;
     }
     .notice-kind-prefix { color: #1a5fb4; font-weight: 700; margin-right: 4px; }
-    @media (max-width: 1480px) { .notice-card-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-    @media (max-width: 1180px) { .notice-card-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 900px) { .notice-card-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1600px) { .notice-card-list { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    @media (max-width: 1360px) { .notice-card-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 1100px) { .notice-card-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 860px) { .notice-card-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 560px) { .notice-card-list { grid-template-columns: 1fr; } }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(36, 28, 20, .42); display: grid; place-items: center; padding: 20px; z-index: 40; }
     .modal { width: min(760px, 100%); max-height: min(86vh, 900px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(48, 32, 12, .2); }
-    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 8px; }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px 10px; }
     .modal-head h3 { margin: 0; font-size: 17px; line-height: 1.4; }
     .modal-head p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
     .icon-button {
@@ -929,13 +1419,16 @@
       font-size: 18px; line-height: 1; padding: 0;
     }
     .icon-button:hover { background: #ebe0d0; }
-    .modal-body { padding: 8px 18px 18px; }
+    .modal-body { padding: 10px 22px 12px; }
     .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
     .detail-grid .info { min-width: 0; }
     .detail-grid .info span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
     .detail-grid .info strong { display: block; font-size: 14px; font-weight: 650; word-break: break-word; }
     .detail-grid .info.wide { grid-column: 1 / -1; }
-    .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; justify-content: flex-end; align-items: center; }
+    .modal-actions {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0; padding: 12px 22px 20px;
+      justify-content: flex-end; align-items: center;
+    }
     .modal-actions .primary, .modal-actions .ghost, .modal-actions .danger-btn,
     .modal-actions a.primary, .modal-actions a.ghost { width: auto; margin: 0; }
     .panel-loading { color: var(--muted); padding: 24px 4px; font-size: 14px; }
@@ -1037,15 +1530,102 @@
         #f3eee4;
       color: var(--muted); font-size: 14px;
     }
-    /* 仅账号/订阅等表单卡限宽；首页与统计需占满内容区 */
+    /* 仅账号/订阅等表单卡限宽；控制台与统计需占满内容区 */
     #panel > .card.account-card,
     #panel > form.card { max-width: 720px; }
     #panel > .card.home-site-block,
     #panel > .home-site-grid,
     #panel > .card.tag-stats,
     #panel > .charts,
-    #panel > .metrics { max-width: none; width: 100%; }
+    #panel > .metrics,
+    #panel > .console-wrap { max-width: none; width: 100%; }
     .home-site-block .metrics { margin-top: 4px; width: 100%; }
+    .console-wrap { display: grid; gap: 14px; }
+    .console-hero {
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 18px 18px 16px; border-radius: 16px; border: 1px solid var(--line-strong);
+      background:
+        linear-gradient(135deg, rgba(27,104,68,.10), transparent 42%),
+        linear-gradient(180deg, #fff, #f7faf8);
+    }
+    .console-hero h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; }
+    .console-hero p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; max-width: 56ch; }
+    .console-hero-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .console-badge {
+      display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 650; border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    }
+    .console-badge.is-pro { background: rgba(27,104,68,.12); border-color: var(--green); color: var(--green-dark); }
+    .console-badge.is-basic { background: #f7f2e8; border-color: rgba(234,223,206,.95); color: #7a5a20; }
+    .console-metrics {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    }
+    .console-metric {
+      display: grid; gap: 6px; padding: 14px 14px 12px; border-radius: 14px;
+      border: 1px solid var(--line-strong); background: var(--card); min-width: 0;
+    }
+    .console-metric em { color: var(--muted); font-style: normal; font-size: 12px; }
+    .console-metric strong { font-size: 22px; line-height: 1.15; letter-spacing: -0.02em; }
+    .console-metric span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .console-section {
+      display: grid; gap: 12px; padding: 16px; border-radius: 16px;
+      border: 1px solid var(--line-strong); background: var(--card);
+    }
+    .console-section-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .console-section-head h3 { margin: 0; font-size: 16px; }
+    .console-shortcuts {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px;
+    }
+    .console-shortcut {
+      display: grid; gap: 4px; text-align: left; padding: 12px; border-radius: 12px;
+      border: 1px solid var(--line-strong); background: #fff; color: var(--ink); cursor: pointer;
+      min-height: 78px;
+    }
+    .console-shortcut:hover { border-color: var(--green); background: #f5faf7; }
+    .console-shortcut strong { font-size: 14px; }
+    .console-shortcut span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .console-grid-2 {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start;
+    }
+    .console-list { display: grid; gap: 8px; }
+    .console-list-item {
+      display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: #fbfcfc; cursor: pointer; text-align: left;
+    }
+    .console-list-item:hover { border-color: var(--green); background: #f5faf7; }
+    .console-list-item strong {
+      font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .console-list-item .meta { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .console-upsell {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(215,164,65,.45);
+      background: #fff8ea; color: #6b4e16; font-size: 13px; line-height: 1.5;
+    }
+    .console-upsell .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .console-platforms {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }
+    .console-platform {
+      display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--line); background: #fbfcfc; min-width: 0;
+    }
+    .console-platform strong { font-size: 14px; }
+    .console-platform span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .console-list-item.is-static { cursor: default; }
+    .console-list-item.is-static:hover { border-color: var(--line); background: #fbfcfc; }
+    @media (max-width: 960px) {
+      .console-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .console-grid-2 { grid-template-columns: 1fr; }
+      .console-platforms { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .console-metrics { grid-template-columns: 1fr; }
+      .service-expiry { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; }
+    }
 
     .menu-toggle { display: none; background: #fff; border: 1px solid var(--line-strong); border-radius: var(--control-radius); width: var(--control-h); height: var(--control-h); align-items: center; justify-content: center; flex-direction: column; gap: 5px; padding: 0; }
     .menu-toggle span { display: block; width: 18px; height: 2px; background: var(--ink); border-radius: 2px; }
@@ -1301,6 +1881,7 @@
         <button type="button" class="menu-toggle" id="menu-toggle" aria-label="打开菜单"><span></span><span></span><span></span></button>
         <h2 id="title">公告列表</h2>
         <div class="topbar-actions">
+          <span id="service-expiry" class="service-expiry" hidden title="服务到期日"></span>
           <button id="msg-bell" class="msg-bell" type="button" hidden aria-label="查看我的订阅" title="我的订阅">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 3a6 6 0 0 0-6 6v2.2c0 .7-.2 1.4-.6 2L4.2 15.4c-.5.7 0 1.6.8 1.6h14c.8 0 1.3-.9.8-1.6L18.6 13.2c-.4-.6-.6-1.3-.6-2V9a6 6 0 0 0-6-6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -1372,43 +1953,393 @@
       return formatYmd(date);
     }
     const todayYmd = formatYmd(new Date());
+    const STATS_LOOKBACK = {
+      last_7_days: 6,
+      last_15_days: 14,
+      last_30_days: 29,
+    };
     let tagQuery = {
-      period: "last_30_days",
-      startDate: daysAgoYmd(29),
+      period: "last_7_days",
+      startDate: daysAgoYmd(6),
       endDate: todayYmd,
       dealKind: "",
       province: "",
     };
+    function applyStatsPeriod(period) {
+      const next = STATS_LOOKBACK[period] != null ? period : "last_7_days";
+      tagQuery.period = next;
+      tagQuery.startDate = daysAgoYmd(STATS_LOOKBACK[next]);
+      tagQuery.endDate = formatYmd(new Date());
+      return next;
+    }
+    // 天成交额图独立周期，切换时不影响发布量 / 指标 / 其它图
+    let dealChartPeriod = "last_7_days";
+    let dealChartRefreshSeq = 0;
+    function chartPeriodSwitcherHtml() {
+      return (
+        '<div class="segmented chart-period" data-role="chart-period">' +
+        '<button type="button" data-period="last_7_days">近7天</button>' +
+        '<button type="button" data-period="last_15_days">近15天</button>' +
+        '<button type="button" data-period="last_30_days">近30天</button>' +
+        "</div>"
+      );
+    }
+    function dealChartCardHtml(title, chartId) {
+      return (
+        '<div class="chart-card-head"><h3>' +
+        (title || "天成交额") +
+        "</h3>" +
+        chartPeriodSwitcherHtml() +
+        '</div><div class="chart" id="' +
+        chartId +
+        '"></div>'
+      );
+    }
+    function syncDealPeriodButtons(root) {
+      (root || document).querySelectorAll("[data-role=chart-period] [data-period]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.period === dealChartPeriod);
+      });
+    }
+    function bindChartPeriod(root, { dealChartId = "chart-deal", siteId = "" } = {}) {
+      if (!root) return;
+      syncDealPeriodButtons(root);
+      root.querySelectorAll("[data-role=chart-period] [data-period]").forEach((button) => {
+        button.onclick = () => {
+          if (button.dataset.period === dealChartPeriod) return;
+          dealChartPeriod = STATS_LOOKBACK[button.dataset.period] != null
+            ? button.dataset.period
+            : "last_7_days";
+          syncDealPeriodButtons(document.getElementById("panel") || root);
+          softRefreshDealChartOnly({ dealChartId, siteId });
+        };
+      });
+    }
+    async function softRefreshDealChartOnly({ dealChartId = "chart-deal", siteId = "" } = {}) {
+      const el = document.getElementById(dealChartId);
+      if (!el || !window.echarts) return;
+      const seq = ++dealChartRefreshSeq;
+      el.style.opacity = "0.55";
+      try {
+        const params = statsQueryParams({
+          includeTags: "0",
+          period: dealChartPeriod,
+          ...(siteId ? { siteId } : {}),
+        });
+        const data = (await api("/api/portal/stats/?" + params.toString())).data;
+        if (seq !== dealChartRefreshSeq) return;
+        replaceChartOption(el, dealChartOption(data));
+        fitCharts();
+      } catch (error) {
+        if (seq !== dealChartRefreshSeq) return;
+        const panel = document.getElementById("panel");
+        if (panel) {
+          let tip = panel.querySelector("[data-stats-refresh-error]");
+          if (!tip) {
+            tip = document.createElement("p");
+            tip.className = "form-error";
+            tip.setAttribute("data-stats-refresh-error", "1");
+            panel.insertBefore(tip, panel.firstChild);
+          }
+          tip.textContent = error.message || "天成交额刷新失败";
+        }
+      } finally {
+        if (seq === dealChartRefreshSeq) el.style.opacity = "";
+      }
+    }
+    let statsSoftRefreshSeq = 0;
+    function replaceChartOption(el, option) {
+      if (!el || !window.echarts) return null;
+      const existing = echarts.getInstanceByDom(el);
+      if (existing) {
+        existing.setOption(option, true);
+        try {
+          existing.resize();
+        } catch (_) {}
+        return existing;
+      }
+      return mountChart(el, option);
+    }
+    function dealChartOption(data) {
+      const axis = chartAxisTheme();
+      const palette = chartPalette();
+      const dealRows = dailyDealRows(data);
+      return {
+        color: [palette[1]],
+        grid: { left: 24, right: 16, top: 28, bottom: 36, containLabel: true },
+        tooltip: { trigger: "axis", valueFormatter: (value) => formatMoney(value) },
+        xAxis: {
+          type: "category",
+          data: dealRows.map((row) => String(row.date || "").slice(5)),
+          ...axis,
+          axisLabel: { ...(axis.axisLabel || {}), margin: 12, hideOverlap: true },
+        },
+        yAxis: {
+          type: "value",
+          ...axis,
+          axisLabel: {
+            color: readCssVar("--chart-axis", "#94a3b8"),
+            formatter: (value) => (Math.abs(value) >= 10000 ? (value / 10000) + "万" : value),
+          },
+        },
+        series: [{
+          type: "bar",
+          barMaxWidth: 28,
+          data: dealRows.map((row) => Number(row.amount) || 0),
+          itemStyle: { borderRadius: [6, 6, 0, 0], color: chartBarVerticalGradient() },
+        }],
+      };
+    }
+    function dailyChartOption(data) {
+      const axis = chartAxisTheme();
+      const palette = chartPalette();
+      return {
+        color: [palette[0]],
+        grid: { left: 24, right: 16, top: 24, bottom: 36, containLabel: true },
+        tooltip: { trigger: "axis" },
+        xAxis: {
+          type: "category",
+          data: (data.daily || []).map((row) => String(row.date).slice(5)),
+          ...axis,
+          axisLabel: { ...(axis.axisLabel || {}), margin: 12, hideOverlap: true },
+        },
+        yAxis: { type: "value", ...axis },
+        series: [{
+          type: "line",
+          smooth: true,
+          symbolSize: 7,
+          lineStyle: { width: 3 },
+          areaStyle: { color: chartAreaGradient() },
+          data: (data.daily || []).map((row) => row.count),
+        }],
+      };
+    }
+    function siteChartOption(data) {
+      const axis = chartAxisTheme();
+      const palette = chartPalette();
+      const bar = chartBarGradient();
+      return {
+        color: [palette[0]],
+        grid: { left: 24, right: 16, top: 16, bottom: 16, containLabel: true },
+        tooltip: { trigger: "axis" },
+        xAxis: { type: "value", ...axis },
+        yAxis: {
+          type: "category",
+          data: (data.bySite || []).map((row) => row.label).reverse(),
+          ...axis,
+        },
+        series: [{
+          type: "bar",
+          barWidth: 14,
+          data: (data.bySite || []).map((row) => row.count).reverse(),
+          itemStyle: { borderRadius: [0, 6, 6, 0], color: bar },
+        }],
+      };
+    }
+    function paintMetricRow(metricsEl, rows) {
+      if (!metricsEl) return;
+      metricsEl.innerHTML = "";
+      rows.forEach(([label, value, amount, tone]) => {
+        const card = document.createElement("div");
+        card.className = "metric tone-" + tone + (amount ? " amount" : "");
+        card.innerHTML = "<span></span><strong></strong>";
+        card.querySelector("span").textContent = label;
+        card.querySelector("strong").textContent = value;
+        metricsEl.appendChild(card);
+      });
+    }
+    async function softRefreshStatsPanel({
+      siteId = "",
+      dealChartId = "chart-deal",
+      dailyChartId = "chart-daily",
+      siteChartId = "chart-site",
+      reloadTab = "stats",
+      onNoticeData = null,
+      onTagData = null,
+    } = {}) {
+      const panel = document.getElementById("panel");
+      if (!panel) return;
+      const seq = ++statsSoftRefreshSeq;
+      const chartIds = [dailyChartId, siteChartId].filter(Boolean);
+      chartIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.opacity = "0.55";
+      });
+      try {
+        const noticeParams = { includeTags: "0" };
+        if (siteId) noticeParams.siteId = siteId;
+        const data = (await api("/api/portal/stats/?" + statsQueryParams(noticeParams).toString())).data;
+        if (seq !== statsSoftRefreshSeq) return;
+        panel.querySelector("[data-stats-refresh-error]")?.remove();
+        paintMetricRow(panel.querySelector(".metrics"), overviewMetricRows(data));
+        replaceChartOption(document.getElementById(dailyChartId), dailyChartOption(data));
+        if (siteChartId && document.getElementById(siteChartId)) {
+          replaceChartOption(document.getElementById(siteChartId), siteChartOption(data));
+        }
+        if (typeof onNoticeData === "function") onNoticeData(data);
+        fitCharts();
+        // 天成交额保持独立周期
+        softRefreshDealChartOnly({ dealChartId, siteId });
+        const tagBlock = panel.querySelector(".tag-stats");
+        if (tagBlock) {
+          try {
+            const tagParams = { includeTags: "1", includeNoticeStats: "0" };
+            if (siteId) tagParams.siteId = siteId;
+            const tagData = (await api("/api/portal/stats/?" + statsQueryParams(tagParams).toString())).data;
+            if (seq !== statsSoftRefreshSeq) return;
+            let loading = tagBlock.querySelector("[data-tag=loading]");
+            if (loading) loading.remove();
+            tagBlock.querySelector(".tag-metrics")?.removeAttribute("hidden");
+            tagBlock.querySelector(".tag-tables")?.removeAttribute("hidden");
+            fillTagStats(tagBlock, tagData, { reloadTab });
+            if (typeof onTagData === "function") onTagData(tagData, data);
+          } catch (error) {
+            if (seq !== statsSoftRefreshSeq) return;
+            let loading = tagBlock.querySelector("[data-tag=loading]");
+            if (!loading) {
+              loading = document.createElement("p");
+              loading.className = "panel-loading";
+              loading.setAttribute("data-tag", "loading");
+              tagBlock.insertBefore(loading, tagBlock.firstChild.nextSibling);
+            }
+            loading.textContent = "标签分析加载失败：" + (error.message || "请稍后重试");
+          }
+        }
+      } catch (error) {
+        if (seq !== statsSoftRefreshSeq) return;
+        let tip = panel.querySelector("[data-stats-refresh-error]");
+        if (!tip) {
+          tip = document.createElement("p");
+          tip.className = "form-error";
+          tip.setAttribute("data-stats-refresh-error", "1");
+          panel.insertBefore(tip, panel.firstChild);
+        }
+        tip.textContent = error.message || "统计刷新失败";
+      } finally {
+        if (seq === statsSoftRefreshSeq) {
+          chartIds.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.opacity = "";
+          });
+        }
+      }
+    }
     function hasAnalyticsService() {
       return hasPortalPerm("portal.stats.view");
     }
     function defaultNoticePublishFrom() {
-      return monthsAgoYmd(3);
+      // 默认近一个月
+      return monthsAgoYmd(1);
     }
     function noticeLookbackFloorYmd() {
-      return monthsAgoYmd(hasAnalyticsService() ? 12 : 6);
+      // 最多查询近半年
+      return monthsAgoYmd(6);
     }
     function clampNoticePublishFrom(value) {
       const floor = noticeLookbackFloorYmd();
       const raw = normalizeYmd(value || "") || defaultNoticePublishFrom();
       return raw < floor ? floor : raw;
     }
+    function clampNoticePublishRange(fromValue, toValue) {
+      const floor = noticeLookbackFloorYmd();
+      let from = clampNoticePublishFrom(fromValue);
+      let to = normalizeYmd(toValue || "") || "";
+      if (to && to < from) to = from;
+      if (to && from) {
+        const fromDate = new Date(from + "T00:00:00");
+        const toDate = new Date(to + "T00:00:00");
+        const maxSpanDays = 31 * 6;
+        if ((toDate - fromDate) / 86400000 > maxSpanDays) {
+          fromDate.setTime(toDate.getTime() - maxSpanDays * 86400000);
+          from = formatYmd(fromDate);
+          if (from < floor) from = floor;
+        }
+      }
+      return { from, to };
+    }
+    const NOTICE_HALL_TABS = [
+      {
+        id: "opportunity",
+        label: "商机大厅",
+        progress: "ongoing,upcoming,ended",
+        noticeKinds: "采购公告,竞价公告,询比公告,更正公告,单一来源公示,竞价项目",
+        kindLabel: "采购方式",
+        kindChips: [
+          { value: "", label: "全部" },
+          { value: "竞价", label: "竞价" },
+          { value: "反拍", label: "反拍" },
+          { value: "询比", label: "询比" },
+          { value: "招标", label: "招标" },
+        ],
+        kindMode: "procurementMode",
+      },
+      {
+        id: "result",
+        label: "公告大厅",
+        progress: "",
+        noticeKinds: "成交公告,成交结果公告,结果公告,失败公告,终止公告,废标公告",
+        kindLabel: "公告类型",
+        kindChips: [
+          { value: "", label: "全部" },
+          { value: "成交", label: "成交" },
+          { value: "失败", label: "失败" },
+        ],
+        kindMode: "resultKind",
+      },
+      {
+        id: "intent",
+        label: "采购意向",
+        progress: "",
+        noticeKinds: "意向公开",
+        kindLabel: "",
+        kindChips: null,
+        kindMode: "",
+      },
+    ];
+    const NOTICE_RESULT_KIND_MAP = {
+      成交: "成交公告,成交结果公告,结果公告",
+      失败: "失败公告,终止公告,废标公告",
+    };
+    const NOTICE_PROGRESS_CHIPS = [
+      { value: "", label: "全部" },
+      { value: "upcoming", label: "未开始" },
+      { value: "ongoing", label: "进行中" },
+      { value: "ended", label: "已结束" },
+    ];
+    const NOTICE_BUDGET_CHIPS = [
+      { value: "", label: "全部" },
+      { value: "0-50000", label: "5万以下" },
+      { value: "50000-100000", label: "5-10万" },
+      { value: "100000-500000", label: "10-50万" },
+      { value: "500000-", label: "50万以上" },
+    ];
     function defaultNoticeQuery() {
       return {
         page: 1,
+        hallTab: "opportunity",
         search: "",
         siteId: "",
-        noticeKind: "",
         progress: "",
+        procurementMode: "",
+        resultKind: "",
+        budgetRange: "",
         regionName: "",
+        sort: "",
         projectCode: "",
         projectName: "",
         buyerName: "",
+        supplierName: "",
+        goodsName: "",
+        noticeKind: "",
         publishDateFrom: defaultNoticePublishFrom(),
         publishDateTo: formatYmd(new Date()),
       };
     }
+    function currentNoticeHallTab() {
+      return NOTICE_HALL_TABS.find((tab) => tab.id === noticeQuery.hallTab) || NOTICE_HALL_TABS[0];
+    }
     noticeQuery = defaultNoticeQuery();
+    // 筛选条默认收起，优先给列表留空间
+    let noticeFiltersExpanded = false;
     const PORTAL_THEME_KEY = "portal_theme";
     function currentPortalTheme() {
       const saved = localStorage.getItem(PORTAL_THEME_KEY);
@@ -1470,13 +2401,14 @@
     const TAB_STORAGE_KEY = "portal_active_tab";
 
     const NAV_TREE = [
-      { id: "home", label: "首页", permission: "portal.stats.view", tab: "home" },
+      { id: "home", label: "控制台", tab: "home" },
       {
         id: "sourcing",
         label: "壹采寻源",
         children: [
           { id: "subscription", label: "商机订阅", permission: "portal.notice.subscribe", tab: "subscription" },
           { id: "notices", label: "商机寻源", permission: "portal.notice.view", tab: "notices" },
+          { id: "watches", label: "我的关注", permission: "portal.notice.view", tab: "watches" },
         ],
       },
       {
@@ -1484,10 +2416,10 @@
         label: "数据分析",
         children: [
           { id: "stats", label: "数据统计", permission: "portal.stats.view", tab: "stats" },
-          { id: "frameBoard", label: "框采实时看板", permission: "portal.stats.view", tab: "frameBoard" },
           { id: "analyticsMore", label: "数据分析相关", permission: "portal.stats.view", tab: "analyticsMore", placeholder: true },
         ],
       },
+      { id: "frameBoard", label: "框采实时看板", permission: "portal.frameBoard.view", tab: "frameBoard" },
       {
         id: "enterprise",
         label: "企业管理",
@@ -1510,6 +2442,7 @@
     const PERMISSION_LABELS = {
       "portal.notice.view": "商机寻源",
       "portal.stats.view": "数据统计",
+      "portal.frameBoard.view": "框采实时看板",
       "portal.notice.subscribe": "商机订阅",
       "portal.order.view": "服务项目",
       "portal.invoice.view": "发票管理",
@@ -1521,7 +2454,7 @@
       "portal.account.manage": "企业账号",
     };
     const PERMISSION_GROUPS = [
-      { title: "公告与数据", hint: "公告检索、统计与订阅推送", ids: ["portal.notice.view", "portal.stats.view", "portal.notice.subscribe"] },
+      { title: "公告与数据", hint: "公告检索、统计、框采看板与订阅推送", ids: ["portal.notice.view", "portal.stats.view", "portal.frameBoard.view", "portal.notice.subscribe"] },
       { title: "企业业务", hint: "订单、发票、合同只读查看", ids: ["portal.order.view", "portal.invoice.view", "portal.contract.view"] },
       { title: "企业账号", hint: "同企业门户账号的查看与增删改", ids: ["portal.account.view", "portal.account.create", "portal.account.edit", "portal.account.delete"] },
     ];
@@ -1556,6 +2489,27 @@
       }
       badge.hidden = false;
       badge.textContent = unreadBadgeCount > 99 ? "99+" : String(unreadBadgeCount);
+    }
+
+    function setServiceExpiryDate(value) {
+      const el = document.getElementById("service-expiry");
+      if (!el) return;
+      const raw = String(value || "").trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        el.hidden = true;
+        el.textContent = "";
+        el.classList.remove("is-soon");
+        return;
+      }
+      el.hidden = false;
+      el.innerHTML = "服务到期 <strong></strong>";
+      el.querySelector("strong").textContent = raw;
+      el.title = "有效服务中最晚到期日：" + raw;
+      const end = new Date(raw + "T00:00:00");
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const days = Math.round((end - today) / 86400000);
+      el.classList.toggle("is-soon", Number.isFinite(days) && days >= 0 && days <= 30);
     }
 
     async function refreshMessageBadge() {
@@ -1896,6 +2850,7 @@
       const name = account.customerName || account.name || "客户";
       document.getElementById("who").textContent = name;
       document.getElementById("avatar").textContent = name.slice(0, 1);
+      setServiceExpiryDate(account.serviceLatestEndDate || "");
       const perms = expandPortalPerms(account.permissions || []);
       const allowed = visibleNavLeaves(perms);
       renderSideNav(perms);
@@ -1903,11 +2858,12 @@
       const saved = readSavedTab();
       const preferred = bindStatus ? "subscription" : (saved || "home");
       const known = new Set(allowed.map((item) => item.tab));
+      known.add("home");
       known.add("account");
       if (perms.has("portal.notice.subscribe")) known.add("messages");
       syncMessageBell(preferred);
       void refreshMessageBadge();
-      const next = known.has(preferred) ? preferred : (allowed[0] ? allowed[0].tab : "account");
+      const next = known.has(preferred) ? preferred : "home";
       openTab(next);
     }
 
@@ -1937,9 +2893,10 @@
       markNav();
       disposeCharts();
       const titles = {
-        home: "首页",
+        home: "控制台",
         messages: "我的订阅",
         notices: "商机寻源",
+        watches: "我的关注",
         stats: "数据统计",
         subscription: "商机订阅",
         orders: "服务项目",
@@ -1952,7 +2909,8 @@
       };
       document.getElementById("title").textContent = titles[id] || "";
       const panel = document.getElementById("panel");
-      panel.classList.toggle("stats-panel", id === "stats" || id === "home" || id === "frameBoard");
+      panel.classList.toggle("stats-panel", id === "stats" || id === "frameBoard");
+      panel.classList.toggle("console-panel", id === "home");
       panel.classList.toggle("message-panel", id === "messages");
       panel.classList.toggle("notice-panel", id === "notices");
       panel.classList.toggle("subscription-panel", id === "subscription");
@@ -1963,6 +2921,7 @@
         else if (id === "stats") await renderStats(panel);
         else if (id === "messages") await renderMessages(panel);
         else if (id === "notices") await renderNotices(panel);
+        else if (id === "watches") await renderWatches(panel);
         else if (id === "subscription") await renderSubscription(panel);
         else if (id === "orders") await renderOrders(panel);
         else if (id === "invoices") await renderInvoices(panel);
@@ -2545,72 +3504,36 @@
       return chartAxisTheme();
     }
 
+    function dailyDealRows(data) {
+      if (Array.isArray(data?.dailyDeal) && data.dailyDeal.length) return data.dailyDeal;
+      // 兼容短暂旧缓存：按发布量日期轴补 0，避免整卡空白
+      const days = Array.isArray(data?.daily) ? data.daily : [];
+      if (days.length) {
+        return days.map((row) => ({ date: row.date, amount: 0 }));
+      }
+      return [];
+    }
+
     function mountSiteCharts(prefix, data) {
-      const axis = chartAxisTheme();
-      const palette = chartPalette();
-      const bar = chartBarGradient();
       const siteEl = document.getElementById(prefix + "-site");
-      const kindEl = document.getElementById(prefix + "-kind");
       const dealEl = document.getElementById(prefix + "-deal");
       const dailyEl = document.getElementById(prefix + "-daily");
-      if (siteEl) {
-        mountChart(siteEl, {
-          color: [palette[0]],
-          grid: { left: 24, right: 16, top: 16, bottom: 8, containLabel: true },
-          tooltip: { trigger: "axis" },
-          xAxis: { type: "value", ...axis },
-          yAxis: { type: "category", data: (data.bySite || []).map((row) => row.label).reverse(), ...axis },
-          series: [{ type: "bar", barWidth: 14, data: (data.bySite || []).map((row) => row.count).reverse(), itemStyle: { borderRadius: [0, 6, 6, 0], color: bar } }],
-        });
-      }
-      if (kindEl) {
-        mountChart(kindEl, {
-          color: palette,
-          tooltip: { trigger: "item" },
-          legend: { bottom: 0, type: "scroll" },
-          series: [{
-            type: "pie",
-            radius: ["42%", "68%"],
-            center: ["50%", "44%"],
-            data: (data.byKind || []).map((row) => ({ name: row.kind, value: row.count })),
-          }],
-        });
-      }
-      if (dealEl) {
-        const dealRows = data.monthlyDeal || [];
-        mountChart(dealEl, {
-          color: [palette[1]],
-          grid: { left: 24, right: 16, top: 28, bottom: 8, containLabel: true },
-          tooltip: { trigger: "axis", valueFormatter: (value) => formatMoney(value) },
-          xAxis: { type: "category", data: dealRows.map((row) => String(row.month).slice(2).replace("-", "/")), ...axis },
-          yAxis: { type: "value", ...axis, axisLabel: { color: readCssVar("--chart-axis", "#94a3b8"), formatter: (value) => (Math.abs(value) >= 10000 ? (value / 10000) + "万" : value) } },
-          series: [{ type: "bar", barMaxWidth: 28, data: dealRows.map((row) => Number(row.amount) || 0), itemStyle: { borderRadius: [6, 6, 0, 0], color: chartBarVerticalGradient() } }],
-        });
-      }
-      if (dailyEl) {
-        mountChart(dailyEl, {
-          color: [palette[0]],
-          grid: { left: 24, right: 16, top: 24, bottom: 8, containLabel: true },
-          tooltip: { trigger: "axis" },
-          xAxis: { type: "category", data: (data.daily || []).map((row) => String(row.date).slice(5)), ...axis },
-          yAxis: { type: "value", ...axis },
-          series: [{ type: "line", smooth: true, symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { color: chartAreaGradient() }, data: (data.daily || []).map((row) => row.count) }],
-        });
-      }
+      if (siteEl) mountChart(siteEl, siteChartOption(data));
+      if (dealEl) mountChart(dealEl, dealChartOption(data));
+      if (dailyEl) mountChart(dailyEl, dailyChartOption(data));
     }
 
     function buildChartGrid(prefix, titles, { includeSite = true } = {}) {
       const wrap = document.createElement("div");
       wrap.className = "charts-wrap";
-      const topCards = includeSite
-        ? '<section class="card"><h3>' + (titles[0] || "平台分布") + '</h3><div class="chart" id="' + prefix + '-site"></div></section>' +
-          '<section class="card"><h3>' + (titles[1] || "公告类型") + '</h3><div class="chart" id="' + prefix + '-kind"></div></section>'
-        : '<section class="card"><h3>' + (titles[1] || "公告类型") + '</h3><div class="chart" id="' + prefix + '-kind"></div></section>';
+      const siteCard = includeSite
+        ? '<div class="charts"><section class="card"><h3>' + (titles[0] || "平台分布") + '</h3><div class="chart" id="' + prefix + '-site"></div></section></div>'
+        : "";
       wrap.innerHTML =
-        '<div class="charts">' + topCards + "</div>" +
+        siteCard +
         '<div class="charts">' +
-        '<section class="card"><h3>' + (titles[2] || "月成交金额") + '</h3><div class="chart" id="' + prefix + '-deal"></div></section>' +
-        '<section class="card"><h3>' + (titles[3] || "发布量") + '</h3><div class="chart" id="' + prefix + '-daily"></div></section>' +
+        '<section class="card">' + dealChartCardHtml(titles[1] || "天成交额", prefix + "-deal") + "</section>" +
+        '<section class="card"><h3>' + (titles[2] || "发布量") + '</h3><div class="chart" id="' + prefix + '-daily"></div></section>' +
         "</div>";
       return wrap;
     }
@@ -2687,10 +3610,10 @@
     ];
 
     function mountStatsFilters(parent, { showDealKinds = true, showTagFilters = false, dealKinds = null, onChange } = {}) {
-      if (tagQuery.period === "custom" || tagQuery.period === "last_month") {
-        tagQuery.period = "last_30_days";
-        tagQuery.startDate = daysAgoYmd(29);
-        tagQuery.endDate = formatYmd(new Date());
+      if (STATS_LOOKBACK[tagQuery.period] == null) {
+        applyStatsPeriod("last_7_days");
+      } else {
+        applyStatsPeriod(tagQuery.period);
       }
       if (tagQuery.province && !SHANDONG_CITIES.includes(tagQuery.province.replace(/市$/, ""))) {
         const normalized = tagQuery.province.replace(/市$/, "");
@@ -2700,22 +3623,16 @@
       }
       const box = document.createElement("div");
       box.className = "stats-filters";
-      box.innerHTML =
-        '<div class="segmented" data-role="period">' +
-        '<button type="button" data-period="last_30_days">近30天</button>' +
-        '<button type="button" data-period="this_week">本周</button>' +
-        '<button type="button" data-period="this_month">当月</button>' +
-        "</div>" +
-        (showDealKinds ? '<div class="segmented" data-role="deal"></div>' : "") +
-        (showTagFilters
-          ? '<label style="min-width:160px;margin:0">地市选择<select name="province"></select></label>'
-          : "");
+      const parts = [];
+      if (showDealKinds) parts.push('<div class="segmented" data-role="deal"></div>');
+      if (showTagFilters) {
+        parts.push('<label style="min-width:160px;margin:0">地市选择<select name="province"></select></label>');
+      }
+      box.innerHTML = parts.join("");
+      if (!parts.length) return;
       parent.appendChild(box);
 
       const syncActive = () => {
-        box.querySelectorAll("[data-period]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.period === tagQuery.period);
-        });
         box.querySelectorAll("[data-deal]").forEach((button) => {
           button.classList.toggle("active", (button.dataset.deal || "") === (tagQuery.dealKind || ""));
         });
@@ -2737,18 +3654,6 @@
           dealBox.appendChild(button);
         });
       }
-
-      box.querySelectorAll("[data-period]").forEach((button) => {
-        button.onclick = () => {
-          tagQuery.period = button.dataset.period;
-          if (tagQuery.period === "last_30_days") {
-            tagQuery.startDate = daysAgoYmd(29);
-            tagQuery.endDate = formatYmd(new Date());
-          }
-          syncActive();
-          onChange();
-        };
-      });
 
       if (showTagFilters) {
         const provinceSelect = box.querySelector("[name=province]");
@@ -2773,63 +3678,379 @@
       return box;
     }
 
-    async function renderHome(panel) {
-      await loadEcharts();
-      panel.innerHTML = '<p class="panel-loading">正在加载首页统计…</p>';
-      const data = (await api("/api/portal/stats/?" + statsQueryParams({ includeSites: "1", includeTags: "0" }).toString())).data;
-      panel.innerHTML = "";
-      const sites = data.siteStats || [];
-      const siteLabels = (data.sites || []).map((site) => site.label).filter(Boolean);
-      mountStatsFilters(panel, {
-        showDealKinds: false,
-        onChange: () => openTab("home"),
-      });
-      const intro = document.createElement("p");
-      intro.className = "home-intro";
-      if (!sites.length) {
-        intro.textContent = "当前账号未授权任何采集平台，暂无统计数据。请联系管理员配置可查看平台。";
-        panel.appendChild(intro);
+    function consoleGreeting() {
+      const hour = new Date().getHours();
+      if (hour < 11) return "上午好";
+      if (hour < 14) return "中午好";
+      if (hour < 18) return "下午好";
+      return "晚上好";
+    }
+
+    function consoleSubscriptionText(sub) {
+      if (!sub) return "未配置";
+      if (!sub.wechatBound) return "未绑定微信";
+      if (!sub.hasFilters) return "未设置条件";
+      if (!sub.enabled) return "已配置未开启";
+      const bits = [];
+      if (sub.keywordCount) bits.push("关键词 " + sub.keywordCount);
+      if (sub.regionCount) bits.push("地市 " + sub.regionCount);
+      if ((sub.pushTimes || []).length) bits.push("时刻 " + (sub.pushTimes || []).slice(0, 2).join("/"));
+      return bits.length ? ("推送中 · " + bits.join(" · ")) : "推送中";
+    }
+
+    function formatMoneyBrief(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return "—";
+      return "¥" + num.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function appendConsoleBriefList(section, items, emptyText, onClick) {
+      const list = section.querySelector(".console-list");
+      if (!items.length) {
+        list.innerHTML = '<p class="muted" style="margin:0">' + emptyText + "</p>";
         return;
       }
-      if (sites.length === 1) {
-        intro.textContent = "当前可查看平台：" + (sites[0].label || sites[0].siteId) + "。以下为该平台数据统计。";
-      } else {
-        intro.textContent = "当前可查看 " + sites.length + " 个平台（" + siteLabels.join("、") + "）。上方为合计，下方为各平台明细。";
-      }
-      panel.appendChild(intro);
-
-      // 多平台：合计区出图；各平台只出指标卡（避免 N 套图表 + 重复重查询）
-      if (sites.length > 1) {
-        const overview = document.createElement("section");
-        overview.className = "card home-site-block";
-        overview.innerHTML = "<h3>全部可查看平台 · 合计</h3>";
-        appendMetricRow(overview, overviewMetricRows(data));
-        overview.appendChild(buildChartGrid("home-all", ["平台分布", "公告类型", "月成交金额", "发布量"], { includeSite: true }));
-        panel.appendChild(overview);
-        mountSiteCharts("home-all", data);
-
-        const grid = document.createElement("div");
-        grid.className = "home-site-grid";
-        sites.forEach((site) => {
-          const block = document.createElement("section");
-          block.className = "card home-site-block";
-          block.innerHTML = "<h3></h3>";
-          block.querySelector("h3").textContent = (site.label || site.siteId) + " · 明细";
-          appendMetricRow(block, overviewMetricRows(site));
-          grid.appendChild(block);
+      items.forEach((item) => {
+        const row = document.createElement(onClick ? "button" : "div");
+        if (onClick) row.type = "button";
+        row.className = "console-list-item" + (onClick ? "" : " is-static");
+        row.innerHTML = "<strong></strong><div class='meta'></div>";
+        row.querySelector("strong").textContent = item.title || "—";
+        const meta = row.querySelector(".meta");
+        (item.meta || []).filter(Boolean).forEach((text) => {
+          const span = document.createElement("span");
+          span.textContent = text;
+          meta.appendChild(span);
         });
-        panel.appendChild(grid);
-      } else {
-        const block = document.createElement("section");
-        block.className = "card home-site-block";
-        block.innerHTML = "<h3></h3>";
-        block.querySelector("h3").textContent = sites[0].label || sites[0].siteId;
-        appendMetricRow(block, overviewMetricRows(sites[0]));
-        block.appendChild(buildChartGrid("home-site-0", ["平台分布", "公告类型", "月成交金额", "发布量"], { includeSite: false }));
-        panel.appendChild(block);
-        mountSiteCharts("home-site-0", sites[0]);
+        if (onClick) row.onclick = onClick;
+        list.appendChild(row);
+      });
+    }
+
+    async function renderHome(panel) {
+      panel.innerHTML = '<p class="panel-loading">正在加载控制台…</p>';
+      const data = await api("/api/portal/console/");
+      setMessageBadge(data.unreadTotal || 0);
+      const account = data.account || {};
+      const sub = data.subscription || {};
+      const services = data.services || {};
+      setServiceExpiryDate(services.latestEndDate || me?.serviceLatestEndDate || "");
+      if (me && services.latestEndDate) me.serviceLatestEndDate = services.latestEndDate;
+      const displayName = account.customerName || account.name || me?.customerName || me?.name || "客户";
+      const wrap = document.createElement("div");
+      wrap.className = "console-wrap";
+
+      const hero = document.createElement("section");
+      hero.className = "console-hero";
+      hero.innerHTML =
+        '<div>' +
+        "<h3></h3>" +
+        '<p class="muted"></p>' +
+        "</div>" +
+        '<div class="console-hero-badges"></div>';
+      hero.querySelector("h3").textContent = consoleGreeting() + "，" + displayName;
+      hero.querySelector("p").textContent =
+        "这里汇总可入驻平台、发票合同、订阅推送与服务项目。数据分析请从「数据统计」进入；框采实时看板为独立菜单。";
+      const badges = hero.querySelector(".console-hero-badges");
+      const edition = document.createElement("span");
+      edition.className = "console-badge " + (data.hasAnalyticsService ? "is-pro" : "is-basic");
+      edition.textContent = data.editionLabel || (data.hasAnalyticsService ? "数据分析版" : "标准版");
+      badges.appendChild(edition);
+      if (account.phone) {
+        const phone = document.createElement("span");
+        phone.className = "console-badge";
+        phone.textContent = account.phone;
+        badges.appendChild(phone);
       }
-      fitCharts();
+      wrap.appendChild(hero);
+
+      const metrics = document.createElement("div");
+      metrics.className = "console-metrics";
+      const metricDefs = [
+        {
+          label: "未读订阅",
+          value: String(data.unreadTotal || 0),
+          tip: hasPortalPerm("portal.notice.subscribe") ? "点击进入我的订阅" : "当前账号无订阅权限",
+          action: hasPortalPerm("portal.notice.subscribe") ? () => openTab("messages") : null,
+        },
+        {
+          label: "订阅状态",
+          value: consoleSubscriptionText(sub).split(" · ")[0],
+          tip: consoleSubscriptionText(sub),
+          action: hasPortalPerm("portal.notice.subscribe") ? () => openTab("subscription") : null,
+        },
+        {
+          label: "有效服务",
+          value: hasPortalPerm("portal.order.view") ? String(services.active || 0) : "—",
+          tip: hasPortalPerm("portal.order.view")
+            ? ("共 " + (services.total || 0) + " 个项目，30 天内到期 " + (services.expiringSoon || 0) + " 个")
+            : "当前账号无服务项目权限",
+          action: hasPortalPerm("portal.order.view") ? () => openTab("orders") : null,
+        },
+        {
+          label: "数据能力",
+          value: data.hasAnalyticsService ? "已开通" : "标准版",
+          tip: data.hasAnalyticsService ? "可查看成交类公告与数据统计" : "成交/结果与深度统计需开通数据分析",
+          action: data.hasAnalyticsService
+            ? () => openTab("stats")
+            : hasPortalPerm("portal.order.view")
+              ? () => openTab("orders")
+              : null,
+        },
+      ];
+      metricDefs.forEach((item) => {
+        const card = document.createElement(item.action ? "button" : "div");
+        if (item.action) {
+          card.type = "button";
+          card.onclick = item.action;
+        }
+        card.className = "console-metric";
+        card.innerHTML = "<em></em><strong></strong><span></span>";
+        card.querySelector("em").textContent = item.label;
+        card.querySelector("strong").textContent = item.value;
+        card.querySelector("span").textContent = item.tip;
+        metrics.appendChild(card);
+      });
+      wrap.appendChild(metrics);
+
+      const shortcutSection = document.createElement("section");
+      shortcutSection.className = "console-section";
+      shortcutSection.innerHTML =
+        '<div class="console-section-head"><h3>快捷入口</h3></div><div class="console-shortcuts"></div>';
+      const shortcutBox = shortcutSection.querySelector(".console-shortcuts");
+      const shortcuts = Array.isArray(data.shortcuts) && data.shortcuts.length
+        ? data.shortcuts
+        : [
+            { id: "notices", label: "商机寻源", hint: "检索采购公告" },
+            { id: "subscription", label: "商机订阅", hint: "关键词与推送设置" },
+          ].filter((item) => item.id === "notices" ? hasPortalPerm("portal.notice.view") : hasPortalPerm("portal.notice.subscribe"));
+      if (!shortcuts.length) {
+        shortcutBox.innerHTML = '<p class="muted" style="margin:0">暂无可用模块，请联系管理员开通权限。</p>';
+      } else {
+        shortcuts.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "console-shortcut";
+          btn.innerHTML = "<strong></strong><span></span>";
+          btn.querySelector("strong").textContent = item.label || item.id;
+          btn.querySelector("span").textContent = item.hint || "";
+          btn.onclick = () => openTab(item.id);
+          shortcutBox.appendChild(btn);
+        });
+      }
+      wrap.appendChild(shortcutSection);
+
+      const platformSection = document.createElement("section");
+      platformSection.className = "console-section";
+      platformSection.innerHTML =
+        '<div class="console-section-head"><h3>可提供入驻服务的平台</h3></div><div class="console-platforms"></div>';
+      const platformBox = platformSection.querySelector(".console-platforms");
+      const platforms = Array.isArray(data.onboardingPlatforms) ? data.onboardingPlatforms : [];
+      if (!platforms.length) {
+        platformBox.innerHTML = '<p class="muted" style="margin:0">暂无可展示平台。</p>';
+      } else {
+        platforms.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "console-platform";
+          card.innerHTML = "<strong></strong><span></span>";
+          card.querySelector("strong").textContent = item.name || "平台";
+          card.querySelector("span").textContent = item.intro || "";
+          platformBox.appendChild(card);
+        });
+      }
+      wrap.appendChild(platformSection);
+
+      const docsDual = document.createElement("div");
+      docsDual.className = "console-grid-2";
+
+      const invSection = document.createElement("section");
+      invSection.className = "console-section";
+      invSection.innerHTML =
+        '<div class="console-section-head"><h3>发票简要</h3></div><div class="console-list"></div>';
+      const invHead = invSection.querySelector(".console-section-head");
+      if (hasPortalPerm("portal.invoice.view")) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "ghost";
+        more.textContent = "查看全部";
+        more.onclick = () => openTab("invoices");
+        invHead.appendChild(more);
+      }
+      const invoices = data.invoices || {};
+      if (!hasPortalPerm("portal.invoice.view")) {
+        invSection.querySelector(".console-list").innerHTML =
+          '<p class="muted" style="margin:0">当前账号无发票权限。</p>';
+      } else {
+        appendConsoleBriefList(
+          invSection,
+          (invoices.items || []).map((item) => ({
+            title: item.invoiceNo || item.projectName || "发票",
+            meta: [
+              item.status,
+              item.invoiceDate ? String(item.invoiceDate).slice(0, 10) : "",
+              formatMoneyBrief(item.amount),
+              item.projectName && item.invoiceNo ? item.projectName : "",
+            ],
+          })),
+          invoices.total
+            ? "暂无最近发票。"
+            : "暂无发票记录。",
+          () => openTab("invoices")
+        );
+      }
+      docsDual.appendChild(invSection);
+
+      const contractSection = document.createElement("section");
+      contractSection.className = "console-section";
+      contractSection.innerHTML =
+        '<div class="console-section-head"><h3>合同简要</h3></div><div class="console-list"></div>';
+      const contractHead = contractSection.querySelector(".console-section-head");
+      if (hasPortalPerm("portal.contract.view")) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "ghost";
+        more.textContent = "查看全部";
+        more.onclick = () => openTab("contracts");
+        contractHead.appendChild(more);
+      }
+      const contracts = data.contracts || {};
+      if (!hasPortalPerm("portal.contract.view")) {
+        contractSection.querySelector(".console-list").innerHTML =
+          '<p class="muted" style="margin:0">当前账号无合同权限。</p>';
+      } else {
+        appendConsoleBriefList(
+          contractSection,
+          (contracts.items || []).map((item) => ({
+            title: item.name || item.projectName || "合同",
+            meta: [
+              item.contractStatus,
+              item.updatedAt ? String(item.updatedAt).slice(0, 10) : "",
+            ],
+          })),
+          contracts.total ? "暂无最近合同。" : "暂无合同记录。",
+          () => openTab("contracts")
+        );
+      }
+      docsDual.appendChild(contractSection);
+      wrap.appendChild(docsDual);
+
+      const dual = document.createElement("div");
+      dual.className = "console-grid-2";
+
+      const msgSection = document.createElement("section");
+      msgSection.className = "console-section";
+      msgSection.innerHTML =
+        '<div class="console-section-head"><h3>最近订阅推送</h3></div><div class="console-list"></div>';
+      const msgHead = msgSection.querySelector(".console-section-head");
+      if (hasPortalPerm("portal.notice.subscribe")) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "ghost";
+        more.textContent = "查看全部";
+        more.onclick = () => openTab("messages");
+        msgHead.appendChild(more);
+      }
+      const msgList = msgSection.querySelector(".console-list");
+      const recentMessages = data.recentMessages || [];
+      if (!hasPortalPerm("portal.notice.subscribe")) {
+        msgList.innerHTML = '<p class="muted" style="margin:0">当前账号无订阅权限。</p>';
+      } else if (!recentMessages.length) {
+        msgList.innerHTML = '<p class="muted" style="margin:0">暂无推送记录。配置订阅条件并开启推送后，命中公告会出现在这里。</p>';
+      } else {
+        recentMessages.forEach((item) => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "console-list-item";
+          row.innerHTML = "<strong></strong><div class='meta'></div>";
+          row.querySelector("strong").textContent = item.title || "未命名公告";
+          const meta = row.querySelector(".meta");
+          [item.isRead ? "已读" : "未读", item.siteLabel, formatDateTimeShanghai(item.createdAt)]
+            .filter(Boolean)
+            .forEach((text) => {
+              const span = document.createElement("span");
+              span.textContent = text;
+              meta.appendChild(span);
+            });
+          row.onclick = () => {
+            void openMessageDetail(item.id).then(() => {
+              if (!item.isRead) setMessageBadge(Math.max(0, unreadBadgeCount - 1));
+            });
+          };
+          msgList.appendChild(row);
+        });
+      }
+      dual.appendChild(msgSection);
+
+      const svcSection = document.createElement("section");
+      svcSection.className = "console-section";
+      svcSection.innerHTML =
+        '<div class="console-section-head"><h3>服务项目</h3></div><div class="console-list"></div>';
+      const svcHead = svcSection.querySelector(".console-section-head");
+      if (hasPortalPerm("portal.order.view")) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "ghost";
+        more.textContent = "查看全部";
+        more.onclick = () => openTab("orders");
+        svcHead.appendChild(more);
+      }
+      const svcList = svcSection.querySelector(".console-list");
+      const serviceItems = services.items || [];
+      if (!hasPortalPerm("portal.order.view")) {
+        svcList.innerHTML = '<p class="muted" style="margin:0">当前账号无服务项目权限。</p>';
+      } else if (!serviceItems.length) {
+        svcList.innerHTML = '<p class="muted" style="margin:0">暂无服务项目。</p>';
+      } else {
+        serviceItems.forEach((item) => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "console-list-item";
+          row.innerHTML = "<strong></strong><div class='meta'></div>";
+          row.querySelector("strong").textContent = item.name || item.projectName || "未命名项目";
+          const meta = row.querySelector(".meta");
+          [
+            item.status,
+            item.paymentStatus,
+            item.serviceEndDate ? ("到期 " + String(item.serviceEndDate).slice(0, 10)) : "",
+          ]
+            .filter(Boolean)
+            .forEach((text) => {
+              const span = document.createElement("span");
+              span.textContent = text;
+              meta.appendChild(span);
+            });
+          row.onclick = () => openTab("orders");
+          svcList.appendChild(row);
+        });
+      }
+      dual.appendChild(svcSection);
+      wrap.appendChild(dual);
+
+      if (!data.hasAnalyticsService) {
+        const upsell = document.createElement("div");
+        upsell.className = "console-upsell";
+        upsell.innerHTML =
+          "<div>当前为标准版：默认可查近 3 个月公告，成交/结果类与数据统计需开通数据分析服务。</div>" +
+          '<div class="actions"></div>';
+        const actions = upsell.querySelector(".actions");
+        if (hasPortalPerm("portal.order.view")) {
+          const goOrders = document.createElement("button");
+          goOrders.type = "button";
+          goOrders.className = "primary";
+          goOrders.textContent = "查看服务项目";
+          goOrders.onclick = () => openTab("orders");
+          actions.appendChild(goOrders);
+        }
+        const tel = document.createElement("a");
+        tel.className = "ghost";
+        tel.href = "tel:13105315957";
+        tel.textContent = "联系开通 13105315957";
+        actions.appendChild(tel);
+        wrap.appendChild(upsell);
+      }
+
+      panel.innerHTML = "";
+      panel.appendChild(wrap);
     }
 
     function mountChart(el, option) {
@@ -2942,11 +4163,6 @@
         out.push(city);
       });
       return out;
-    }
-
-    function subscriptionNoticeCategories(sub) {
-      const raw = Array.isArray(sub?.noticeCategories) ? sub.noticeCategories : [];
-      return raw.map((item) => String(item || "").trim()).filter((item) => item === "公告" || item === "结果");
     }
 
     function subscriptionPushTimes(sub) {
@@ -3336,39 +4552,37 @@
       // 先出图表指标（不含标签），标签分析二次加载，避免整页卡在标签聚合上
       const data = (await api("/api/portal/stats/?" + statsQueryParams({ includeTags: "0" }).toString())).data;
       panel.innerHTML = "";
+      const softRefresh = () => softRefreshStatsPanel({ reloadTab: "stats" });
       mountStatsFilters(panel, {
         showTagFilters: true,
         dealKinds: data.dealKinds,
-        onChange: () => openTab("stats"),
+        onChange: softRefresh,
       });
       appendMetricRow(panel, overviewMetricRows(data));
 
       const includeSiteChart = (data.bySite || []).length > 1;
-      const grid = document.createElement("div");
-      grid.className = "charts";
       if (includeSiteChart) {
+        const grid = document.createElement("div");
+        grid.className = "charts";
         const siteCard = document.createElement("section");
         siteCard.className = "card";
         siteCard.innerHTML = '<h3>平台分布</h3><div class="chart" id="chart-site"></div>';
         grid.appendChild(siteCard);
+        panel.appendChild(grid);
       }
-      const kindCard = document.createElement("section");
-      kindCard.className = "card";
-      kindCard.innerHTML = '<h3>公告类型</h3><div class="chart" id="chart-kind"></div>';
-      grid.appendChild(kindCard);
-      panel.appendChild(grid);
 
       const lower = document.createElement("div");
       lower.className = "charts";
       const dealCard = document.createElement("section");
       dealCard.className = "card";
-      dealCard.innerHTML = '<h3>月成交金额</h3><div class="chart" id="chart-deal"></div>';
+      dealCard.innerHTML = dealChartCardHtml("天成交额", "chart-deal");
       const trendCard = document.createElement("section");
       trendCard.className = "card";
       trendCard.innerHTML = '<h3>发布量</h3><div class="chart" id="chart-daily"></div>';
       lower.appendChild(dealCard);
       lower.appendChild(trendCard);
       panel.appendChild(lower);
+      bindChartPeriod(dealCard, { dealChartId: "chart-deal" });
 
       const tagBlock = document.createElement("section");
       tagBlock.className = "card tag-stats";
@@ -3387,48 +4601,13 @@
         "</div>";
       panel.appendChild(tagBlock);
 
-      const axis = chartAxisTheme();
-      const palette = chartPalette();
-      const bar = chartBarGradient();
-      if (includeSiteChart) {
-        mountChart(document.getElementById("chart-site"), {
-          color: [palette[0]],
-          grid: { left: 24, right: 16, top: 16, bottom: 8, containLabel: true },
-          tooltip: { trigger: "axis" },
-          xAxis: { type: "value", ...axis },
-          yAxis: { type: "category", data: (data.bySite || []).map((row) => row.label).reverse(), ...axis },
-          series: [{ type: "bar", barWidth: 14, data: (data.bySite || []).map((row) => row.count).reverse(), itemStyle: { borderRadius: [0, 6, 6, 0], color: bar } }],
-        });
-      }
-      mountChart(document.getElementById("chart-kind"), {
-        color: palette,
-        tooltip: { trigger: "item" },
-        legend: { bottom: 0, type: "scroll" },
-        series: [{
-          type: "pie",
-          radius: ["42%", "68%"],
-          center: ["50%", "44%"],
-          data: (data.byKind || []).map((row) => ({ name: row.kind, value: row.count })),
-        }],
-      });
-      const dealRows = data.monthlyDeal || [];
-      mountChart(document.getElementById("chart-deal"), {
-        color: [palette[1]],
-        grid: { left: 24, right: 16, top: 28, bottom: 8, containLabel: true },
-        tooltip: { trigger: "axis", valueFormatter: (value) => formatMoney(value) },
-        xAxis: { type: "category", data: dealRows.map((row) => String(row.month).slice(2).replace("-", "/")), ...axis },
-        yAxis: { type: "value", ...axis, axisLabel: { color: readCssVar("--chart-axis", "#94a3b8"), formatter: (value) => (Math.abs(value) >= 10000 ? (value / 10000) + "万" : value) } },
-        series: [{ type: "bar", barMaxWidth: 28, data: dealRows.map((row) => Number(row.amount) || 0), itemStyle: { borderRadius: [6, 6, 0, 0], color: chartBarVerticalGradient() } }],
-      });
-      mountChart(document.getElementById("chart-daily"), {
-        color: [palette[0]],
-        grid: { left: 24, right: 16, top: 24, bottom: 8, containLabel: true },
-        tooltip: { trigger: "axis" },
-        xAxis: { type: "category", data: (data.daily || []).map((row) => String(row.date).slice(5)), ...axis },
-        yAxis: { type: "value", ...axis },
-        series: [{ type: "line", smooth: true, symbolSize: 7, lineStyle: { width: 3 }, areaStyle: { color: chartAreaGradient() }, data: (data.daily || []).map((row) => row.count) }],
-      });
+      if (includeSiteChart) mountChart(document.getElementById("chart-site"), siteChartOption(data));
+      mountChart(document.getElementById("chart-deal"), dealChartOption(data));
+      mountChart(document.getElementById("chart-daily"), dailyChartOption(data));
       fitCharts();
+      if (dealChartPeriod !== tagQuery.period) {
+        softRefreshDealChartOnly({ dealChartId: "chart-deal" });
+      }
 
       try {
         const tagData = (await api("/api/portal/stats/?" + statsQueryParams({
@@ -3458,11 +4637,20 @@
         && !(data.byKind || []).length
         && !(data.daily || []).length;
       panel.innerHTML = "";
+      const softRefresh = () => softRefreshStatsPanel({
+        siteId: FRAME_SITE_ID,
+        dealChartId: "chart-frame-deal",
+        dailyChartId: "chart-frame-daily",
+        siteChartId: "chart-frame-site",
+        reloadTab: "frameBoard",
+        onNoticeData: (next) => mountFrameInsightCharts(next, { tagStats: {} }),
+        onTagData: (tagData, noticeData) => mountFrameInsightCharts(noticeData || {}, tagData),
+      });
       mountStatsFilters(panel, {
         showDealKinds: true,
         showTagFilters: true,
         dealKinds: data.dealKinds,
-        onChange: () => openTab("frameBoard"),
+        onChange: softRefresh,
       });
       const intro = document.createElement("p");
       intro.className = "home-intro";
@@ -3471,7 +4659,7 @@
       if (scopedEmpty && !hasFrameSite) {
         const empty = document.createElement("div");
         empty.className = "card";
-        empty.innerHTML = "<h3>暂无框采权限或数据</h3><p class='muted'>当前账号未授权「框架协议」平台，或该周期内无公告。请联系管理员开通站点权限。</p>";
+        empty.innerHTML = "<h3>暂无框采权限或数据</h3><p class='muted'>当前账号未购买框采实时看板服务、未授权「框架协议」平台，或该周期内无公告。请联系管理员开通对应服务与站点权限。</p>";
         panel.appendChild(empty);
         return;
       }
@@ -3494,13 +4682,14 @@
       grid.className = "charts";
       const dealCard = document.createElement("section");
       dealCard.className = "card";
-      dealCard.innerHTML = '<h3>月成交金额</h3><div class="chart" id="chart-frame-deal"></div>';
+      dealCard.innerHTML = dealChartCardHtml("天成交额", "chart-frame-deal");
       const trendCard = document.createElement("section");
       trendCard.className = "card";
       trendCard.innerHTML = '<h3>发布量趋势</h3><div class="chart" id="chart-frame-daily"></div>';
       grid.appendChild(dealCard);
       grid.appendChild(trendCard);
       panel.appendChild(grid);
+      bindChartPeriod(dealCard, { dealChartId: "chart-frame-deal", siteId: FRAME_SITE_ID });
 
       const tagBlock = document.createElement("section");
       tagBlock.className = "card tag-stats";
@@ -3519,45 +4708,12 @@
         "</div>";
       panel.appendChild(tagBlock);
 
-      const axis = chartAxisTheme();
-      const palette = chartPalette();
-      const dealRows = data.monthlyDeal || [];
-      mountChart(document.getElementById("chart-frame-deal"), {
-        color: [palette[1]],
-        grid: { left: 24, right: 16, top: 28, bottom: 8, containLabel: true },
-        tooltip: { trigger: "axis", valueFormatter: (value) => formatMoney(value) },
-        xAxis: { type: "category", data: dealRows.map((row) => String(row.month).slice(2).replace("-", "/")), ...axis },
-        yAxis: {
-          type: "value",
-          ...axis,
-          axisLabel: {
-            color: readCssVar("--chart-axis", "#94a3b8"),
-            formatter: (value) => (Math.abs(value) >= 10000 ? (value / 10000) + "万" : value),
-          },
-        },
-        series: [{
-          type: "bar",
-          barMaxWidth: 28,
-          data: dealRows.map((row) => Number(row.amount) || 0),
-          itemStyle: { borderRadius: [6, 6, 0, 0], color: chartBarVerticalGradient() },
-        }],
-      });
-      mountChart(document.getElementById("chart-frame-daily"), {
-        color: [palette[0]],
-        grid: { left: 24, right: 16, top: 24, bottom: 8, containLabel: true },
-        tooltip: { trigger: "axis" },
-        xAxis: { type: "category", data: (data.daily || []).map((row) => String(row.date).slice(5)), ...axis },
-        yAxis: { type: "value", ...axis },
-        series: [{
-          type: "line",
-          smooth: true,
-          symbolSize: 7,
-          lineStyle: { width: 3 },
-          areaStyle: { color: chartAreaGradient() },
-          data: (data.daily || []).map((row) => row.count),
-        }],
-      });
+      mountChart(document.getElementById("chart-frame-deal"), dealChartOption(data));
+      mountChart(document.getElementById("chart-frame-daily"), dailyChartOption(data));
       fitCharts();
+      if (dealChartPeriod !== tagQuery.period) {
+        softRefreshDealChartOnly({ dealChartId: "chart-frame-deal", siteId: FRAME_SITE_ID });
+      }
 
       try {
         const tagData = (await api("/api/portal/stats/?" + statsQueryParams({
@@ -3714,7 +4870,7 @@
       }
       if (messageQuery.keyword && !keywords.includes(messageQuery.keyword)) messageQuery.keyword = "";
       if (messageQuery.region && !cities.includes(messageQuery.region)) messageQuery.region = "";
-      return { keywords, cities, categories: subscriptionNoticeCategories(sub), orgTypes: sub?.orgTypes || [] };
+      return { keywords, cities, orgTypes: sub?.orgTypes || [] };
     }
 
     async function renderMessages(panel) {
@@ -3841,7 +4997,6 @@
       const chips = [];
       subMeta.keywords.forEach((item) => chips.push(item));
       subMeta.cities.forEach((item) => chips.push(item));
-      (subMeta.categories || []).forEach((item) => chips.push(item));
       (subMeta.orgTypes || []).forEach((item) => chips.push(item));
       subBar.innerHTML = "";
       if (!chips.length) {
@@ -3890,20 +5045,19 @@
           article.className = "message-item" + (item.isRead ? "" : " is-unread");
           article.innerHTML =
             '<span class="message-dot" aria-hidden="true"></span>' +
-            '<div class="message-body"><h3></h3><div class="message-meta"></div></div>' +
-            '<div class="message-side">' +
-            '<button class="ghost" type="button" data-role="detail">查看公告</button>' +
-            "</div>";
+            '<div class="message-body"><h3></h3><div class="message-meta"></div></div>';
           const terms = item.matchedKeywords || [];
           article.querySelector("h3").innerHTML = highlightText(item.title || "未命名公告", terms);
           const meta = article.querySelector(".message-meta");
+          const createdLabel = item.createdAt
+            ? ("消息创建时间 " + formatDateTimeShanghai(item.createdAt))
+            : "";
           const metaChips = [
             { text: item.isRead ? "已读" : "未读", className: item.isRead ? "status-read" : "status-unread" },
             { text: item.siteLabel },
             { text: item.buyerName, highlight: true },
             { text: item.regionName, highlight: true },
-            { text: item.digestDate },
-            { text: formatDateTimeShanghai(item.createdAt) },
+            { text: createdLabel },
           ].filter((chip) => chip.text && chip.text !== "—");
           metaChips.forEach((chip) => {
             const span = document.createElement("span");
@@ -3912,21 +5066,12 @@
             else span.textContent = chip.text;
             meta.appendChild(span);
           });
-          (terms || []).slice(0, 4).forEach((term) => {
-            const span = document.createElement("span");
-            span.className = "status-unread";
-            span.textContent = "命中：" + term;
-            meta.appendChild(span);
-          });
-          const open = (event) => {
-            if (event) event.stopPropagation();
+          article.onclick = () => {
             void openMessageDetail(item.id).then(() => {
               if (!item.isRead) setMessageBadge(Math.max(0, unreadBadgeCount - 1));
               return renderMessages(panel);
             });
           };
-          article.onclick = open;
-          article.querySelector("[data-role=detail]").onclick = open;
           list.appendChild(article);
         });
       }
@@ -3981,12 +5126,55 @@
       return "【平台采购公告】";
     }
 
+    function canWatchCurrentHallTab() {
+      const tabId = currentNoticeHallTab().id;
+      return tabId === "opportunity" || tabId === "intent";
+    }
+
+    function watchToneClass(noticeKind) {
+      const kind = String(noticeKind || "").trim();
+      if (/意向/.test(kind)) return "watch-tone-intent";
+      if (/失败|终止|废标/.test(kind)) return "watch-tone-fail";
+      if (/更正|变更|澄清/.test(kind)) return "watch-tone-correct";
+      if (/成交|结果/.test(kind)) return "watch-tone-result";
+      if (/竞价|询比|采购|招标|单一|反拍/.test(kind)) return "watch-tone-bid";
+      return "watch-tone-default";
+    }
+
+    async function followNoticeProject(item, button) {
+      if (!item || !item.id) return;
+      const prev = button.textContent;
+      button.disabled = true;
+      button.textContent = "关注中…";
+      try {
+        const body = await api("/api/portal/watches/", {
+          method: "POST",
+          body: JSON.stringify({ noticeId: item.id }),
+        });
+        const data = body.data || {};
+        item.watched = true;
+        item.watchId = data.id || item.watchId;
+        item.projectKey = data.projectKey || item.projectKey;
+        button.textContent = "已关注";
+        button.classList.add("is-watched");
+        button.onclick = (event) => {
+          event.stopPropagation();
+          openTab("watches");
+        };
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = prev;
+        window.alert(error.message || "关注失败");
+      }
+    }
+
     function fillNoticeList(list, body) {
       list.innerHTML = "";
       if (!body.items.length) {
         list.innerHTML = '<p class="empty">没有符合条件的公告。</p>';
         return;
       }
+      const showWatch = canWatchCurrentHallTab() && hasPortalPerm("portal.notice.view");
       body.items.forEach((item) => {
         const article = document.createElement("article");
         article.className = "portal-notice-card";
@@ -4017,8 +5205,11 @@
           "<div data-role='buyer'></div>" +
           "</div>" +
           '<div class="portal-notice-meta"></div>' +
-          '<div class="portal-notice-actions">' +
+          '<div class="portal-notice-actions' + (showWatch ? "" : " no-watch") + '">' +
           '<button class="ghost" type="button" data-role="detail">查看详情</button>' +
+          (showWatch
+            ? '<button class="ghost" type="button" data-role="watch">' + (item.watched ? "已关注" : "关注") + "</button>"
+            : "") +
           '<button class="ghost" type="button" data-role="source">原文</button>' +
           "</div>";
         const titleEl = article.querySelector("h3");
@@ -4034,7 +5225,7 @@
         article.querySelector(".portal-notice-status .countdown").textContent = clock.text || "";
         article.querySelector(".portal-notice-fields b").textContent = amount;
         article.querySelector("[data-role=start]").textContent = "开始时间：" + formatDateTimeShanghai(item.startTime);
-        article.querySelector("[data-role=end]").textContent = "结束时间：" + formatDateTimeShanghai(item.endTime);
+        article.querySelector("[data-role=end]").textContent = "结项时间：" + formatDateTimeShanghai(item.endTime);
         article.querySelector("[data-role=method]").textContent = "采购方式：" + method;
         article.querySelector("[data-role=buyer]").textContent = "采购单位：" + (item.buyerName || "—");
         const meta = article.querySelector(".portal-notice-meta");
@@ -4048,6 +5239,21 @@
         const open = () => void openNoticeDetail(item.id);
         article.querySelector("h3").onclick = open;
         article.querySelector("[data-role=detail]").onclick = open;
+        const watchBtn = article.querySelector("[data-role=watch]");
+        if (watchBtn) {
+          if (item.watched) {
+            watchBtn.classList.add("is-watched");
+            watchBtn.onclick = (event) => {
+              event.stopPropagation();
+              openTab("watches");
+            };
+          } else {
+            watchBtn.onclick = (event) => {
+              event.stopPropagation();
+              void followNoticeProject(item, watchBtn);
+            };
+          }
+        }
         const sourceBtn = article.querySelector("[data-role=source]");
         if (!item.sourceUrl) {
           sourceBtn.disabled = true;
@@ -4063,11 +5269,14 @@
       ensureNoticeCountdownTicker();
     }
 
+    // 商机寻源卡片区桌面 6 列，默认每页 24 条（4 行）填满版面
+    const NOTICE_HALL_PAGE_SIZE = 24;
+
     function fillNoticePager(pager, panel, body) {
       fillPortalListPager(pager, {
         page: body.page || noticeQuery.page || 1,
         total: body.total || 0,
-        pageSize: body.page_size || 20,
+        pageSize: body.page_size || NOTICE_HALL_PAGE_SIZE,
         onPageChange: (next) => {
           noticeQuery.page = next;
           renderNotices(panel);
@@ -4118,17 +5327,19 @@
       if (!box) {
         box = document.createElement("div");
         box.className = "notice-upsell";
-        const toolbar = panel.querySelector(".toolbar");
-        if (toolbar && toolbar.nextSibling) panel.insertBefore(box, toolbar.nextSibling);
+        const filters = panel.querySelector(".sourcing-filters");
+        const list = panel.querySelector(".notice-card-list");
+        if (filters && filters.parentNode) filters.parentNode.insertBefore(box, filters.nextSibling);
+        else if (list) panel.insertBefore(box, list);
         else panel.prepend(box);
       }
       box.classList.toggle("is-strong", strong);
       const months = body.maxLookbackMonths || 6;
       const parts = [];
       if (body.lookbackClamped) {
-        parts.push("已超出标准版可查范围。普通客户最多可查近 <strong>" + months + " 个月</strong>；更早数据需开通数据分析服务。");
+        parts.push("已超出可查范围。商机寻源最多可查近 <strong>" + months + " 个月</strong>。");
       } else {
-        parts.push("当前为标准版：默认可查近 3 个月，最早可查近 <strong>" + months + " 个月</strong>。");
+        parts.push("默认查询近 <strong>1 个月</strong>，最早可查近 <strong>" + months + " 个月</strong>。");
       }
       if (body.dealNoticeBlocked) {
         parts.push("成交/结果类公告已对标准版隐藏，开通<strong>数据分析服务</strong>后可查看。");
@@ -4147,166 +5358,587 @@
       if (gotoBtn) gotoBtn.onclick = () => openTab("orders");
     }
 
-    async function renderNotices(panel) {
-      const requestId = ++noticeRequest;
-      noticeQuery.publishDateFrom = clampNoticePublishFrom(noticeQuery.publishDateFrom);
+    function buildNoticeHallParams() {
+      const tab = currentNoticeHallTab();
+      const ranged = clampNoticePublishRange(
+        noticeQuery.publishDateFrom || defaultNoticePublishFrom(),
+        noticeQuery.publishDateTo || ""
+      );
+      noticeQuery.publishDateFrom = ranged.from;
+      noticeQuery.publishDateTo = ranged.to;
       const params = new URLSearchParams({
-        page: String(noticeQuery.page),
-        page_size: "20",
-        search: noticeQuery.search,
-        siteId: noticeQuery.siteId,
-        noticeKind: noticeQuery.noticeKind,
-        progress: noticeQuery.progress,
-        regionName: noticeQuery.regionName,
-        projectCode: noticeQuery.projectCode,
-        projectName: noticeQuery.projectName,
-        buyerName: noticeQuery.buyerName,
+        page: String(noticeQuery.page || 1),
+        page_size: String(NOTICE_HALL_PAGE_SIZE),
         publishDateFrom: noticeQuery.publishDateFrom,
       });
       if (noticeQuery.publishDateTo) params.set("publishDateTo", noticeQuery.publishDateTo);
-      if (!panel.querySelector(".notice-card-list")) {
+      if (noticeQuery.search) params.set("search", noticeQuery.search);
+      if (noticeQuery.siteId) params.set("siteId", noticeQuery.siteId);
+      if (noticeQuery.regionName) params.set("regionName", noticeQuery.regionName);
+      if (noticeQuery.buyerName) params.set("buyerName", noticeQuery.buyerName);
+      if (noticeQuery.projectCode) params.set("projectCode", noticeQuery.projectCode);
+      if (noticeQuery.projectName) params.set("projectName", noticeQuery.projectName);
+      if (noticeQuery.supplierName) params.set("supplierName", noticeQuery.supplierName);
+      if (noticeQuery.goodsName) params.set("goodsName", noticeQuery.goodsName);
+      if (tab.kindMode === "procurementMode" && noticeQuery.procurementMode) {
+        params.set("procurementMode", noticeQuery.procurementMode);
+      }
+      if (tab.kindMode === "resultKind" && noticeQuery.resultKind && NOTICE_RESULT_KIND_MAP[noticeQuery.resultKind]) {
+        params.set("noticeKinds", NOTICE_RESULT_KIND_MAP[noticeQuery.resultKind]);
+      } else if (tab.noticeKinds) {
+        params.set("noticeKinds", tab.noticeKinds);
+      }
+      if (noticeQuery.progress) params.set("progress", noticeQuery.progress);
+      else if (tab.progress) params.set("progress", tab.progress);
+      if (noticeQuery.budgetRange) {
+        const [min, max] = String(noticeQuery.budgetRange).split("-");
+        if (min) params.set("budgetMin", min);
+        if (max) params.set("budgetMax", max);
+      }
+      if (noticeQuery.sort) params.set("sort", noticeQuery.sort);
+      return params;
+    }
+
+    function noticeSortField() {
+      const raw = String(noticeQuery.sort || "");
+      return raw.startsWith("-") ? raw.slice(1) : raw;
+    }
+    function noticeSortDir() {
+      const raw = String(noticeQuery.sort || "");
+      if (!raw) return "";
+      return raw.startsWith("-") ? "desc" : "asc";
+    }
+    function cycleNoticeSort(field) {
+      const current = noticeSortField();
+      const dir = noticeSortDir();
+      if (current !== field) {
+        noticeQuery.sort = field;
+        return;
+      }
+      if (dir === "asc") {
+        noticeQuery.sort = "-" + field;
+        return;
+      }
+      noticeQuery.sort = "";
+    }
+    function noticeChipRow(label, chips, activeValue, dataKey) {
+      return (
+        '<div class="sourcing-filter-row"><span class="label">' +
+        escapeHtml(label) +
+        '</span><div class="sourcing-chips">' +
+        chips
+          .map((chip) => {
+            const value = chip.value == null ? chip : chip.value;
+            const text = chip.label == null ? chip : chip.label;
+            return (
+              '<button type="button" class="sourcing-chip' +
+              (String(activeValue || "") === String(value) ? " active" : "") +
+              '" data-chip="' +
+              escapeHtml(dataKey) +
+              '" data-value="' +
+              escapeHtml(value) +
+              '">' +
+              escapeHtml(text) +
+              "</button>"
+            );
+          })
+          .join("") +
+        "</div></div>"
+      );
+    }
+    function noticeActiveFilterSummary(sites) {
+      const parts = [];
+      if (noticeQuery.siteId) {
+        const site = (sites || []).find((item) => String(item.id) === String(noticeQuery.siteId));
+        parts.push(site?.label || noticeQuery.siteId);
+      }
+      if (noticeQuery.procurementMode) parts.push(noticeQuery.procurementMode);
+      if (noticeQuery.resultKind) parts.push(noticeQuery.resultKind);
+      if (noticeQuery.progress) {
+        const progress = NOTICE_PROGRESS_CHIPS.find((item) => item.value === noticeQuery.progress);
+        parts.push(progress?.label || noticeQuery.progress);
+      }
+      if (noticeQuery.budgetRange) {
+        const budget = NOTICE_BUDGET_CHIPS.find((item) => item.value === noticeQuery.budgetRange);
+        parts.push(budget?.label || noticeQuery.budgetRange);
+      }
+      if (noticeQuery.regionName) parts.push(noticeQuery.regionName);
+      if (noticeQuery.projectCode) parts.push("编号 " + noticeQuery.projectCode);
+      if (noticeQuery.projectName) parts.push("项目 " + noticeQuery.projectName);
+      if (noticeQuery.buyerName) parts.push("采购单位 " + noticeQuery.buyerName);
+      if (noticeQuery.supplierName) parts.push("供应商 " + noticeQuery.supplierName);
+      if (noticeQuery.goodsName) parts.push("商品 " + noticeQuery.goodsName);
+      if (noticeQuery.publishDateFrom || noticeQuery.publishDateTo) {
+        parts.push(
+          "发布 " +
+            (noticeQuery.publishDateFrom || "…") +
+            " ~ " +
+            (noticeQuery.publishDateTo || "今")
+        );
+      }
+      return parts.length ? "已选：" + parts.join(" · ") : "未额外筛选，点击展开可按平台/表单条件筛选";
+    }
+
+    function noticeAdvancedFilterHtml(regions) {
+      const regionOptions =
+        '<option value="">全部区域</option>' +
+        regions
+          .map((city) => {
+            const value = String(city).replace(/市$/, "");
+            return (
+              '<option value="' +
+              escapeHtml(value) +
+              '"' +
+              (noticeQuery.regionName === value ? " selected" : "") +
+              ">" +
+              escapeHtml(/市$/.test(city) ? city : city + "市") +
+              "</option>"
+            );
+          })
+          .join("");
+      const textField = (name, label, placeholder) =>
+        '<label class="sourcing-filter-field is-grow"><span>' +
+        label +
+        '</span><input name="' +
+        name +
+        '" type="text" placeholder="' +
+        placeholder +
+        '" value="' +
+        escapeHtml(noticeQuery[name] || "") +
+        '" /></label>';
+      return (
+        '<div class="sourcing-advanced-filters">' +
+        '<label class="sourcing-filter-field"><span>区域</span><select name="regionName">' +
+        regionOptions +
+        "</select></label>" +
+        '<label class="sourcing-filter-field" title="默认近1个月，最多可查半年"><span>发布日期</span>' +
+        '<div class="sourcing-date-range">' +
+        '<input name="publishDateFrom" type="date" value="' +
+        escapeHtml(noticeQuery.publishDateFrom || "") +
+        '" />' +
+        '<span class="sourcing-date-range-sep">至</span>' +
+        '<input name="publishDateTo" type="date" value="' +
+        escapeHtml(noticeQuery.publishDateTo || "") +
+        '" /></div></label>' +
+        textField("projectCode", "项目编号", "项目编号") +
+        textField("projectName", "项目名称", "项目名称") +
+        textField("buyerName", "采购单位", "采购单位") +
+        textField("supplierName", "供应商", "供应商名称") +
+        textField("goodsName", "商品名称", "商品名称") +
+        '<div class="sourcing-filters-actions">' +
+        '<button class="btn ghost" type="button" data-role="clear-filters">清除</button>' +
+        '<button class="btn" type="button" data-role="apply-filters">查询</button>' +
+        "</div></div>"
+      );
+    }
+
+    function applyNoticeAdvancedFilters(root, body) {
+      const filters = root.querySelector(".sourcing-filters");
+      if (!filters) return;
+      const read = (name) => {
+        const el = filters.querySelector('[name="' + name + '"]');
+        return el ? String(el.value || "").trim() : "";
+      };
+      noticeQuery.regionName = read("regionName");
+      noticeQuery.projectCode = read("projectCode");
+      noticeQuery.projectName = read("projectName");
+      noticeQuery.buyerName = read("buyerName");
+      noticeQuery.supplierName = read("supplierName");
+      noticeQuery.goodsName = read("goodsName");
+      const ranged = clampNoticePublishRange(read("publishDateFrom"), read("publishDateTo"));
+      noticeQuery.publishDateFrom = ranged.from;
+      noticeQuery.publishDateTo = ranged.to;
+      noticeQuery.page = 1;
+      renderNotices(panelFrom(root));
+    }
+
+    function renderNoticeHallChrome(root, body) {
+      const tab = currentNoticeHallTab();
+      const sites = body.sites || [];
+      const regions = body.regions && body.regions.length ? body.regions : SHANDONG_CITIES;
+      const head = root.querySelector(".notice-sourcing-head");
+      const filterBar = root.querySelector(".sourcing-filter-bar");
+      const filters = root.querySelector(".sourcing-filters");
+      const resultBar = root.querySelector(".sourcing-resultbar");
+      if (head) {
+        head.innerHTML =
+          '<div class="sourcing-tabs" role="tablist">' +
+          NOTICE_HALL_TABS.map(
+            (item) =>
+              '<button type="button" class="sourcing-tab' +
+              (item.id === tab.id ? " active" : "") +
+              '" data-hall-tab="' +
+              item.id +
+              '">' +
+              item.label +
+              "</button>"
+          ).join("") +
+          "</div>";
+        head.querySelectorAll("[data-hall-tab]").forEach((btn) => {
+          btn.onclick = () => {
+            if (btn.dataset.hallTab === noticeQuery.hallTab) return;
+            noticeQuery.hallTab = btn.dataset.hallTab;
+            noticeQuery.page = 1;
+            noticeQuery.progress = "";
+            noticeQuery.procurementMode = "";
+            noticeQuery.resultKind = "";
+            renderNotices(panelFrom(root));
+          };
+        });
+      }
+      if (filterBar) {
+        filterBar.innerHTML =
+          '<button type="button" class="sourcing-filter-toggle' +
+          (noticeFiltersExpanded ? " is-open" : "") +
+          '" data-role="toggle-filters">' +
+          '<span class="chevron">▾</span>' +
+          (noticeFiltersExpanded ? "收起筛选条件" : "展开筛选条件") +
+          "</button>" +
+          '<span class="sourcing-filter-summary">' +
+          escapeHtml(noticeActiveFilterSummary(sites)) +
+          "</span>";
+        filterBar.querySelector("[data-role=toggle-filters]").onclick = () => {
+          noticeFiltersExpanded = !noticeFiltersExpanded;
+          renderNoticeHallChrome(root, body);
+        };
+      }
+      if (filters) {
+        filters.classList.toggle("is-collapsed", !noticeFiltersExpanded);
+        if (noticeFiltersExpanded) {
+          const siteChips = [{ value: "", label: "全部" }].concat(
+            sites.map((site) => ({ value: site.id, label: site.label }))
+          );
+          let html = noticeChipRow("采购平台", siteChips, noticeQuery.siteId, "siteId");
+          if (tab.kindChips && tab.kindChips.length) {
+            const activeKind = tab.kindMode === "procurementMode" ? noticeQuery.procurementMode : noticeQuery.resultKind;
+            html += noticeChipRow(tab.kindLabel || "公告类型", tab.kindChips, activeKind, tab.kindMode);
+          }
+          if (tab.id === "opportunity") {
+            html += noticeChipRow("状态", NOTICE_PROGRESS_CHIPS, noticeQuery.progress, "progress");
+          }
+          html += noticeChipRow("采购预算", NOTICE_BUDGET_CHIPS, noticeQuery.budgetRange, "budgetRange");
+          html += noticeAdvancedFilterHtml(regions);
+          filters.innerHTML = html;
+          filters.querySelectorAll("[data-chip]").forEach((btn) => {
+            btn.onclick = () => {
+              const key = btn.getAttribute("data-chip");
+              const value = btn.getAttribute("data-value") || "";
+              if (key === "siteId") noticeQuery.siteId = value;
+              if (key === "procurementMode") noticeQuery.procurementMode = value;
+              if (key === "resultKind") noticeQuery.resultKind = value;
+              if (key === "progress") noticeQuery.progress = value;
+              if (key === "budgetRange") noticeQuery.budgetRange = value;
+              noticeQuery.page = 1;
+              renderNotices(panelFrom(root));
+            };
+          });
+          const publishFrom = filters.querySelector('[name="publishDateFrom"]');
+          const publishTo = filters.querySelector('[name="publishDateTo"]');
+          bindNoticeDatePickers(publishFrom, publishTo, body);
+          const applyBtn = filters.querySelector("[data-role=apply-filters]");
+          const clearBtn = filters.querySelector("[data-role=clear-filters]");
+          if (applyBtn) {
+            applyBtn.onclick = () => applyNoticeAdvancedFilters(root, body);
+          }
+          if (clearBtn) {
+            clearBtn.onclick = () => {
+              const keepTab = noticeQuery.hallTab;
+              const keepSort = noticeQuery.sort;
+              noticeQuery = defaultNoticeQuery();
+              noticeQuery.hallTab = keepTab;
+              noticeQuery.sort = keepSort;
+              noticeQuery.page = 1;
+              renderNotices(panelFrom(root));
+            };
+          }
+          filters.querySelectorAll(".sourcing-advanced-filters input[type=text]").forEach((input) => {
+            input.addEventListener("keydown", (event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                applyNoticeAdvancedFilters(root, body);
+              }
+            });
+          });
+        } else {
+          filters.innerHTML = "";
+        }
+      }
+      if (resultBar) {
+        const total = Number(body.total || 0);
+        const pageSize = Number(body.page_size || NOTICE_HALL_PAGE_SIZE);
+        const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1);
+        const page = Math.min(Math.max(1, Number(body.page || noticeQuery.page || 1)), totalPages);
+        noticeQuery.page = page;
+        const sortFields = [
+          { field: "publishTime", label: "公告发布时间" },
+          { field: "endTime", label: "截止时间" },
+        ];
+        resultBar.innerHTML =
+          '<div class="sourcing-toolbar-left">' +
+          '<div class="sourcing-sort-inline">' +
+          sortFields
+            .map((item) => {
+              const active = noticeSortField() === item.field;
+              const dir = active ? noticeSortDir() : "";
+              const arrow = dir === "asc" ? "↓" : dir === "desc" ? "↑" : "";
+              return (
+                '<button type="button" class="sourcing-sort-link' +
+                (active ? " active" : "") +
+                '" data-sort-field="' +
+                item.field +
+                '">' +
+                item.label +
+                (arrow
+                  ? '<span class="sort-arrow">' + arrow + "</span>"
+                  : '<span class="sort-arrow muted">↕</span>') +
+                "</button>"
+              );
+            })
+            .join("") +
+          "</div></div>" +
+          '<div class="sourcing-toolbar-right">' +
+          '<span class="pager-total">共' +
+          total +
+          "个结果</span><span class=\"pager-sep\">|</span>" +
+          '<button type="button" data-mini-page="prev"' +
+          (page <= 1 ? " disabled" : "") +
+          ">&lt;</button>" +
+          "<strong>" +
+          page +
+          "/" +
+          totalPages +
+          "</strong>" +
+          '<button type="button" data-mini-page="next"' +
+          (page >= totalPages ? " disabled" : "") +
+          ">&gt;</button></div>";
+        resultBar.querySelectorAll("[data-sort-field]").forEach((btn) => {
+          btn.onclick = () => {
+            cycleNoticeSort(btn.getAttribute("data-sort-field") || "");
+            noticeQuery.page = 1;
+            renderNotices(panelFrom(root));
+          };
+        });
+        resultBar.querySelectorAll("[data-mini-page]").forEach((btn) => {
+          btn.onclick = () => {
+            if (btn.disabled) return;
+            const action = btn.getAttribute("data-mini-page");
+            noticeQuery.page = action === "prev" ? page - 1 : page + 1;
+            renderNotices(panelFrom(root));
+          };
+        });
+      }
+    }
+    function panelFrom(root) {
+      return root.closest("#panel") || document.getElementById("panel");
+    }
+
+    let watchQuery = { page: 1, search: "", pageSize: 20 };
+    let watchRequest = 0;
+
+    async function openWatchTimeline(watch) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "modal-backdrop";
+      backdrop.innerHTML =
+        '<div class="modal watch-modal" role="dialog" aria-modal="true">' +
+        '<div class="modal-head"><div><h3></h3><p></p></div><button class="icon-button" type="button" aria-label="关闭">×</button></div>' +
+        '<div class="modal-body"><p class="panel-loading">正在加载项目公告…</p></div>' +
+        '<div class="modal-actions"><button class="ghost" type="button" data-role="close">关闭</button></div>' +
+        "</div>";
+      const close = () => backdrop.remove();
+      backdrop.querySelector(".icon-button").onclick = close;
+      backdrop.querySelector("[data-role=close]").onclick = close;
+      backdrop.addEventListener("click", (event) => {
+        if (event.target === backdrop) close();
+      });
+      backdrop.querySelector("h3").textContent = watch.projectName || watch.projectCode || "关注项目";
+      const headMeta = [watch.siteLabel, watch.projectCode, watch.buyerName, watch.regionName]
+        .filter(Boolean)
+        .join(" · ");
+      backdrop.querySelector(".modal-head p").textContent = headMeta || "同项目公告时间线";
+      document.body.appendChild(backdrop);
+      try {
+        const body = await api("/api/portal/watches/" + watch.id + "/");
+        const items = Array.isArray(body.items) ? body.items : [];
+        const box = document.createElement("div");
+        box.className = "watch-timeline";
+        if (!items.length) {
+          box.innerHTML = '<p class="muted" style="margin:0">暂无关联公告。</p>';
+        } else {
+          items.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "watch-timeline-item " + watchToneClass(item.noticeKind);
+            row.innerHTML =
+              '<span class="kind-chip"></span><h4></h4><div class="time"></div>';
+            row.querySelector(".kind-chip").textContent = item.noticeKind || "公告";
+            row.querySelector("h4").textContent = item.title || "未命名公告";
+            row.querySelector(".time").textContent =
+              formatDateTimeShanghai(item.publishTime) +
+              (item.progressLabel ? " · " + item.progressLabel : "");
+            row.querySelector("h4").onclick = () => void openNoticeDetail(item.id);
+            box.appendChild(row);
+          });
+        }
+        const modalBody = backdrop.querySelector(".modal-body");
+        modalBody.innerHTML = "";
+        modalBody.appendChild(box);
+      } catch (error) {
+        backdrop.querySelector(".modal-body").innerHTML =
+          '<p class="form-error" style="margin:0">' + (error.message || "加载失败") + "</p>";
+      }
+    }
+
+    async function unfollowWatch(watch, panel) {
+      if (!watch || !watch.id) return;
+      const ok = window.confirm("确定取消关注「" + (watch.projectName || watch.projectCode || "该项目") + "」吗？");
+      if (!ok) return;
+      try {
+        await api("/api/portal/watches/" + watch.id + "/", { method: "DELETE" });
+        await renderWatches(panel);
+      } catch (error) {
+        window.alert(error.message || "取消关注失败");
+      }
+    }
+
+    async function renderWatches(panel) {
+      const requestId = ++watchRequest;
+      if (!panel.querySelector(".watch-shell")) {
+        panel.innerHTML = '<p class="panel-loading">正在加载我的关注…</p>';
+      }
+      const params = new URLSearchParams({
+        page: String(watchQuery.page || 1),
+        page_size: String(watchQuery.pageSize || 20),
+      });
+      if (watchQuery.search) params.set("search", watchQuery.search);
+      const body = await api("/api/portal/watches/?" + params.toString());
+      if (requestId !== watchRequest) return;
+
+      let shell = panel.querySelector(".watch-shell");
+      if (!shell || !shell.querySelector(".watch-toolbar")) {
+        panel.innerHTML = "";
+        shell = document.createElement("div");
+        shell.className = "watch-shell stack";
+        shell.innerHTML =
+          '<div class="card list-card">' +
+          "<h3>我的关注</h3>" +
+          '<p class="muted">关注商机大厅与采购意向中的项目后，可在此按项目查看公告时间线。</p>' +
+          '<div class="watch-toolbar">' +
+          '<label>搜索<input name="search" placeholder="项目名称 / 编号 / 采购人" /></label>' +
+          '<div class="watch-toolbar-actions">' +
+          '<button type="button" class="ghost" data-role="search">查询</button>' +
+          '<button type="button" class="ghost" data-role="goto-notices">去商机寻源</button>' +
+          "</div></div>" +
+          '<div class="watch-list"></div><div class="pager"></div></div>';
+        panel.appendChild(shell);
+      }
+      const searchInput = shell.querySelector("[name=search]");
+      searchInput.value = watchQuery.search || "";
+      shell.querySelector("[data-role=goto-notices]").onclick = () => openTab("notices");
+      const runSearch = () => {
+        watchQuery.search = (searchInput.value || "").trim();
+        watchQuery.page = 1;
+        void renderWatches(panel);
+      };
+      shell.querySelector("[data-role=search]").onclick = runSearch;
+      searchInput.onkeydown = (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          runSearch();
+        }
+      };
+
+      const list = shell.querySelector(".watch-list");
+      list.innerHTML = "";
+      const items = body.items || [];
+      if (!items.length) {
+        list.innerHTML = watchQuery.search
+          ? '<p class="empty">没有符合条件的关注项目</p>'
+          : '<p class="empty">暂无关注。可在商机大厅或采购意向中点击「关注」。</p>';
+      } else {
+        items.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "watch-card";
+          card.innerHTML =
+            '<div class="watch-card-main"><h3></h3><div class="meta"></div></div>' +
+            '<div class="watch-actions">' +
+            '<button type="button" class="ghost" data-role="open">查看公告时间线</button>' +
+            '<button type="button" class="ghost danger" data-role="unfollow">取消关注</button>' +
+            "</div>";
+          card.querySelector("h3").textContent = item.projectName || item.projectCode || "未命名项目";
+          const meta = card.querySelector(".meta");
+          [
+            item.siteLabel,
+            item.projectCode ? "编号 " + item.projectCode : "",
+            item.buyerName,
+            item.regionName,
+            item.noticeCount != null ? "公告 " + item.noticeCount + " 条" : "",
+          ]
+            .filter(Boolean)
+            .forEach((text) => {
+              const span = document.createElement("span");
+              span.textContent = text;
+              meta.appendChild(span);
+            });
+          const open = (event) => {
+            event.stopPropagation();
+            void openWatchTimeline(item);
+          };
+          card.onclick = () => void openWatchTimeline(item);
+          card.querySelector("[data-role=open]").onclick = open;
+          card.querySelector("[data-role=unfollow]").onclick = (event) => {
+            event.stopPropagation();
+            void unfollowWatch(item, panel);
+          };
+          list.appendChild(card);
+        });
+      }
+      fillPortalListPager(shell.querySelector(".pager"), {
+        page: body.page || watchQuery.page || 1,
+        total: body.total || 0,
+        pageSize: body.page_size || watchQuery.pageSize || 20,
+        onPageChange: (next) => {
+          watchQuery.page = next;
+          void renderWatches(panel);
+        },
+      });
+    }
+
+    async function renderNotices(panel) {
+      const requestId = ++noticeRequest;
+      const params = buildNoticeHallParams();
+      if (!panel.querySelector(".notice-sourcing")) {
         panel.innerHTML = '<p class="panel-loading">正在加载公告列表…</p>';
       }
       const body = await api("/api/portal/notices/?" + params.toString());
       if (requestId !== noticeRequest) return;
       if (body.publishDateFrom) noticeQuery.publishDateFrom = body.publishDateFrom;
-      if (body.publishDateTo != null && body.publishDateTo !== undefined) {
-        // 仅当服务端回写了结束日时同步；空串表示未限制结束日
-        if (body.publishDateTo) noticeQuery.publishDateTo = body.publishDateTo;
-      }
+      if (body.publishDateTo) noticeQuery.publishDateTo = body.publishDateTo;
 
-      let toolbar = panel.querySelector(".toolbar");
+      let root = panel.querySelector(".notice-sourcing");
       let list = panel.querySelector(".notice-card-list");
       let pager = panel.querySelector(".pager");
-      if (!toolbar || !list || !pager) {
+      if (!root || !list || !pager) {
         panel.innerHTML = "";
-        toolbar = document.createElement("div");
-        toolbar.className = "toolbar";
-        toolbar.innerHTML =
-          '<label>搜索<input name="search" placeholder="标题、项目、采购人" /></label>' +
-          '<label>平台<select name="siteId"><option value="">全部</option></select></label>' +
-          '<label>类型<select name="noticeKind"><option value="">全部</option></select></label>' +
-          '<label>进度<select name="progress"><option value="">全部</option><option value="ongoing">进行中</option><option value="upcoming">未开始</option><option value="ended">已截止</option></select></label>' +
-          '<label>区域<select name="regionName"><option value="">全部地市</option></select></label>' +
-          '<label>项目编号<input name="projectCode" /></label>' +
-          '<label>项目名称<input name="projectName" /></label>' +
-          '<label>采购单位<input name="buyerName" /></label>' +
-          '<label>发布开始<input name="publishDateFrom" class="date-input" type="text" data-datepicker placeholder="yyyy-mm-dd" maxlength="10" autocomplete="off" /></label>' +
-          '<label>发布结束<input name="publishDateTo" class="date-input" type="text" data-datepicker placeholder="yyyy-mm-dd" maxlength="10" autocomplete="off" /></label>' +
-          '<div class="toolbar-actions">' +
-          '<button class="ghost" type="button" data-role="apply">查询</button>' +
-          '<button class="ghost" type="button" data-role="reset">重置</button>' +
-          "</div>";
-        const bindText = (name, key, debounce) => {
-          const input = toolbar.querySelector("[name=" + name + "]");
-          input.value = noticeQuery[key] || "";
-          if (!debounce) {
-            input.onchange = () => {
-              noticeQuery[key] = input.value.trim();
-              noticeQuery.page = 1;
-              renderNotices(panel);
-            };
-            return;
-          }
-          input.oninput = (event) => {
-            window.clearTimeout(noticeSearchTimer);
-            const value = event.target.value.trim();
-            noticeSearchTimer = window.setTimeout(() => {
-              if (noticeQuery[key] === value) return;
-              noticeQuery[key] = value;
-              noticeQuery.page = 1;
-              renderNotices(panel);
-            }, 300);
-          };
-        };
-        bindText("search", "search", true);
-        bindText("projectCode", "projectCode", true);
-        bindText("projectName", "projectName", true);
-        bindText("buyerName", "buyerName", true);
-        const siteSelect = toolbar.querySelector("[name=siteId]");
-        (body.sites || []).forEach((site) => {
-          const option = document.createElement("option");
-          option.value = site.id;
-          option.textContent = site.label;
-          siteSelect.appendChild(option);
-        });
-        siteSelect.value = noticeQuery.siteId;
-        siteSelect.onchange = () => {
-          noticeQuery.siteId = siteSelect.value;
-          noticeQuery.page = 1;
-          renderNotices(panel);
-        };
-        const kindSelect = toolbar.querySelector("[name=noticeKind]");
-        syncNoticeKindOptions(kindSelect, body);
-        kindSelect.onchange = () => {
-          noticeQuery.noticeKind = kindSelect.value;
-          noticeQuery.page = 1;
-          renderNotices(panel);
-        };
-        const progressSelect = toolbar.querySelector("[name=progress]");
-        progressSelect.value = noticeQuery.progress;
-        progressSelect.onchange = () => {
-          noticeQuery.progress = progressSelect.value;
-          noticeQuery.page = 1;
-          renderNotices(panel);
-        };
-        const regionSelect = toolbar.querySelector("[name=regionName]");
-        const regionOptions = body.regions && body.regions.length ? body.regions : SHANDONG_CITIES;
-        regionOptions.forEach((city) => {
-          const option = document.createElement("option");
-          option.value = city;
-          option.textContent = /市$/.test(city) ? city : city + "市";
-          regionSelect.appendChild(option);
-        });
-        regionSelect.value = noticeQuery.regionName || "";
-        regionSelect.onchange = () => {
-          noticeQuery.regionName = regionSelect.value || "";
-          noticeQuery.page = 1;
-          renderNotices(panel);
-        };
-        const fromInput = toolbar.querySelector("[name=publishDateFrom]");
-        const toInput = toolbar.querySelector("[name=publishDateTo]");
-        fromInput.value = noticeQuery.publishDateFrom || defaultNoticePublishFrom();
-        toInput.value = noticeQuery.publishDateTo || formatYmd(new Date());
-        noticeQuery.publishDateTo = toInput.value;
-        bindNoticeDatePickers(fromInput, toInput, body);
-        toolbar.querySelector("[data-role=apply]").onclick = () => {
-          noticeQuery.publishDateFrom = clampNoticePublishFrom(fromInput.value);
-          noticeQuery.publishDateTo = normalizeYmd(toInput.value) || formatYmd(new Date());
-          fromInput.value = noticeQuery.publishDateFrom;
-          toInput.value = noticeQuery.publishDateTo;
-          bindNoticeDatePickers(fromInput, toInput, body);
-          noticeQuery.regionName = toolbar.querySelector("[name=regionName]").value.trim();
-          noticeQuery.projectCode = toolbar.querySelector("[name=projectCode]").value.trim();
-          noticeQuery.projectName = toolbar.querySelector("[name=projectName]").value.trim();
-          noticeQuery.buyerName = toolbar.querySelector("[name=buyerName]").value.trim();
-          noticeQuery.page = 1;
-          renderNotices(panel);
-        };
-        toolbar.querySelector("[data-role=reset]").onclick = () => {
-          noticeQuery = defaultNoticeQuery();
-          renderNotices(panel);
-        };
-        list = document.createElement("div");
-        list.className = "notice-card-list";
-        pager = document.createElement("div");
-        pager.className = "pager";
-        panel.appendChild(toolbar);
-        panel.appendChild(list);
-        panel.appendChild(pager);
-      } else {
-        toolbar.querySelector("[name=publishDateFrom]").value = noticeQuery.publishDateFrom;
-        toolbar.querySelector("[name=publishDateTo]").value = noticeQuery.publishDateTo;
-        toolbar.querySelector("[name=progress]").value = noticeQuery.progress;
-        const regionSelect = toolbar.querySelector("[name=regionName]");
-        if (regionSelect) regionSelect.value = noticeQuery.regionName || "";
-        syncNoticeKindOptions(toolbar.querySelector("[name=noticeKind]"), body);
-        bindNoticeDatePickers(
-          toolbar.querySelector("[name=publishDateFrom]"),
-          toolbar.querySelector("[name=publishDateTo]"),
-          body
-        );
+        root = document.createElement("div");
+        root.className = "notice-sourcing";
+        root.innerHTML =
+          '<div class="notice-sourcing-head"></div>' +
+          '<div class="sourcing-filter-bar"></div>' +
+          '<div class="sourcing-filters is-collapsed"></div>' +
+          '<div class="sourcing-resultbar"></div>' +
+          '<div class="notice-card-list"></div>' +
+          '<div class="pager"></div>';
+        panel.appendChild(root);
+        list = root.querySelector(".notice-card-list");
+        pager = root.querySelector(".pager");
+      } else if (!root.querySelector(".sourcing-filter-bar")) {
+        const filtersNode = root.querySelector(".sourcing-filters");
+        const bar = document.createElement("div");
+        bar.className = "sourcing-filter-bar";
+        if (filtersNode) root.insertBefore(bar, filtersNode);
+        else root.insertBefore(bar, root.firstChild);
+        if (filtersNode) filtersNode.classList.add("is-collapsed");
       }
+      renderNoticeHallChrome(root, body);
       syncNoticeUpsell(panel, body);
       fillNoticeList(list, body);
       fillNoticePager(pager, panel, body);
@@ -4335,11 +5967,11 @@
         <p class="muted" id="wechat-status"></p>
         <div class="row-actions" id="wechat-actions"></div>
         <div id="sub-gate" class="wechat-bind-gate" hidden>
-          <p class="muted" style="margin:0">设置订阅前请先绑定微信。绑定后可配置关键词、地市、公告类型与推送时刻。</p>
+          <p class="muted" style="margin:0">设置订阅前请先绑定微信。绑定后可配置地区、单位类型、关键词与推送时刻。</p>
         </div>
         <div id="sub-body">
           <h3>订阅条件</h3>
-          <p class="muted">关键词、地市、单位类型之间为「或」；公告类型为「且」过滤。可自定义多个推送时刻。</p>
+          <p class="muted">匹配优先级：地区 &gt; 单位类型 &gt; 关键词。同一条件多选为「或」，不同条件为「且」。关键词同时匹配公告标题与正文。可自定义多个推送时刻。</p>
           <details class="subscription-summary" id="sub-summary">
             <summary>
               <div class="summary-main">当前条件：<strong data-role="brief"></strong></div>
@@ -4348,24 +5980,21 @@
             <div class="subscription-summary-body" data-role="detail"></div>
           </details>
           <div class="subscription-tabs" id="sub-tabs" role="tablist"></div>
+          <div class="subscription-tab-panel" data-tab="regions">
+            <p class="muted">仅支持山东省内地市，可多选（多选为「或」）。</p>
+            <div class="chip-group" id="city-chips"></div>
+          </div>
+          <div class="subscription-tab-panel" data-tab="orgs">
+            <p class="muted">可多选单位类型（多选为「或」）。与地区、关键词同时设置时取「且」。</p>
+            <label>单位类型<div class="chip-group" id="org-types"></div></label>
+          </div>
           <div class="subscription-tab-panel" data-tab="keywords">
-            <p class="muted">每个关键词单独添加，最多 20 个。</p>
+            <p class="muted">每个关键词单独添加，最多 20 个；匹配公告标题与正文，多词为「或」。</p>
             <div class="keyword-add-row">
               <input name="keywordInput" maxlength="64" placeholder="输入单个关键词后点添加" />
               <button type="button" class="ghost" data-role="add-keyword">添加</button>
             </div>
             <div class="keyword-chips" id="keyword-chips"></div>
-          </div>
-          <div class="subscription-tab-panel" data-tab="regions">
-            <p class="muted">仅支持山东省内地市，可多选。</p>
-            <div class="chip-group" id="city-chips"></div>
-          </div>
-          <div class="subscription-tab-panel" data-tab="kinds">
-            <p class="muted" data-role="kinds-tip">可选「公告」或「结果」，不选则不限类型。</p>
-            <div class="chip-group" id="notice-categories"></div>
-          </div>
-          <div class="subscription-tab-panel" data-tab="orgs">
-            <label>单位类型<div class="chip-group" id="org-types"></div></label>
           </div>
           <div class="subscription-tab-panel" data-tab="push">
             <label class="check-row"><input name="enabled" type="checkbox" /> 开启推送</label>
@@ -4383,7 +6012,6 @@
 
       const selectedCities = new Set(subscriptionCities(me.subscription));
       const selectedOrgTypes = new Set(me.subscription?.orgTypes || []);
-      const selectedNoticeCategories = new Set(subscriptionNoticeCategories(me.subscription));
       const keywords = subscriptionKeywords(me.subscription);
       let pushTimes = subscriptionPushTimes(me.subscription);
       card.enabled.checked = Boolean(me.subscription?.enabled);
@@ -4402,18 +6030,16 @@
       if (bindStatus) clearWechatBindStatusFromUrl();
 
       const tabDefs = [
-        { id: "keywords", label: "关键词" },
         { id: "regions", label: "地区" },
-        { id: "kinds", label: "公告类型" },
         { id: "orgs", label: "单位类型" },
+        { id: "keywords", label: "关键词" },
         { id: "push", label: "推送设置" },
       ];
-      let activeTab = "keywords";
+      let activeTab = "regions";
 
       function tabCount(id) {
         if (id === "keywords") return keywords.length;
         if (id === "regions") return selectedCities.size;
-        if (id === "kinds") return selectedNoticeCategories.size;
         if (id === "orgs") return selectedOrgTypes.size;
         if (id === "push") return card.enabled.checked ? pushTimes.length : 0;
         return 0;
@@ -4440,20 +6066,18 @@
 
       function refreshSummary() {
         const parts = [];
-        if (keywords.length) parts.push("关键词 " + keywords.length + " 个");
         if (selectedCities.size) parts.push("地市 " + selectedCities.size + " 个");
-        if (selectedNoticeCategories.size) parts.push("类型 " + [...selectedNoticeCategories].join("/"));
         if (selectedOrgTypes.size) parts.push("单位类型 " + selectedOrgTypes.size + " 个");
+        if (keywords.length) parts.push("关键词 " + keywords.length + " 个");
         parts.push(card.enabled.checked ? "推送已开启" : "推送未开启");
         if (pushTimes.length) parts.push("时刻 " + pushTimes.join("、"));
         summaryEl.querySelector("[data-role=brief]").textContent = parts.join(" · ");
         summaryEl.querySelector("[data-role=toggle]").textContent = summaryEl.open ? "收起细节" : "展开细节";
         const detail = summaryEl.querySelector("[data-role=detail]");
         detail.innerHTML = "";
-        appendSummaryRow(detail, "关键词", keywords.slice());
         appendSummaryRow(detail, "地区", [...selectedCities]);
-        appendSummaryRow(detail, "公告类型", [...selectedNoticeCategories]);
         appendSummaryRow(detail, "单位类型", [...selectedOrgTypes]);
+        appendSummaryRow(detail, "关键词", keywords.slice());
         appendSummaryRow(detail, "推送时刻", pushTimes.slice());
         appendSummaryRow(detail, "推送", [card.enabled.checked ? "已开启" : "未开启"]);
       }
@@ -4540,32 +6164,6 @@
           renderCityChips(cities);
           renderTabs();
         });
-      }
-
-      function renderNoticeCategoryChips() {
-        const allowed = (options.noticeCategories && options.noticeCategories.length)
-          ? options.noticeCategories.slice()
-          : (hasAnalyticsService() ? ["公告", "结果"] : ["公告"]);
-        [...selectedNoticeCategories].forEach((item) => {
-          if (!allowed.includes(item)) selectedNoticeCategories.delete(item);
-        });
-        const tip = card.querySelector("[data-role=kinds-tip]");
-        if (tip) {
-          tip.textContent = allowed.includes("结果")
-            ? "可选「公告」或「结果」，不选则不限类型。"
-            : "标准版仅可订阅「公告」类；「结果/成交」需开通数据分析服务。";
-        }
-        renderChipGroup(
-          card.querySelector("#notice-categories"),
-          allowed,
-          [...selectedNoticeCategories],
-          (item) => {
-            if (selectedNoticeCategories.has(item)) selectedNoticeCategories.delete(item);
-            else selectedNoticeCategories.add(item);
-            renderNoticeCategoryChips();
-            renderTabs();
-          }
-        );
       }
 
       function fillTimeSelect(select, values, current) {
@@ -4807,7 +6405,6 @@
       let options = {
         orgTypes: [],
         shandongCities: SHANDONG_CITIES,
-        noticeCategories: hasAnalyticsService() ? ["公告", "结果"] : ["公告"],
         wechatConfigured: false,
       };
       try {
@@ -4819,15 +6416,10 @@
           subscriptionCities(me.subscription).forEach((item) => selectedCities.add(item));
           selectedOrgTypes.clear();
           (me.subscription?.orgTypes || []).forEach((item) => selectedOrgTypes.add(item));
-          selectedNoticeCategories.clear();
-          subscriptionNoticeCategories(me.subscription).forEach((item) => selectedNoticeCategories.add(item));
           pushTimes = subscriptionPushTimes(me.subscription);
           card.enabled.checked = Boolean(me.subscription?.enabled);
         }
         options = await api("/api/portal/subscription/options/");
-        if (!options.noticeCategories || !options.noticeCategories.length) {
-          options.noticeCategories = options.hasAnalyticsService ? ["公告", "结果"] : ["公告"];
-        }
       } catch (error) {
         msgEl.textContent = error.message || msgEl.textContent;
       }
@@ -4866,7 +6458,6 @@
       );
       redrawOrgs();
       renderCityChips(options.shandongCities && options.shandongCities.length ? options.shandongCities : SHANDONG_CITIES);
-      renderNoticeCategoryChips();
       renderKeywordChips();
       renderPushTimes();
       renderTabs();
@@ -4902,7 +6493,7 @@
               keywords,
               regions,
               orgTypes: [...selectedOrgTypes],
-              noticeCategories: [...selectedNoticeCategories],
+              noticeCategories: [],
               pushTimes,
               contentTags: [],
               buyers: [],
@@ -5046,6 +6637,7 @@
       try {
         localStorage.removeItem(TAB_STORAGE_KEY);
       } catch (_) {}
+      setServiceExpiryDate("");
       disposeCharts();
       setMessageBadge(0);
       const bell = document.getElementById("msg-bell");

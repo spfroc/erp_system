@@ -55,7 +55,7 @@ function readyData(): AppData {
 
 describe("serviceContract", () => {
   it("strips company suffixes for the shop name", () => {
-    expect(shopNameFromCompany("山东壹知产数字科技有限公司")).toBe("山东壹知产数字科技店");
+    expect(shopNameFromCompany("壹采（山东）数字科技有限公司")).toBe("山东壹知产数字科技店");
     expect(shopNameFromCompany("济南示例有限责任公司")).toBe("济南示例店");
     expect(shopNameFromCompany("示例智能科技有限公司")).toBe("示例智能科技店");
     expect(shopNameFromCompany("示例智能科技店")).toBe("示例智能科技店");
@@ -106,7 +106,7 @@ describe("serviceContract", () => {
     expect(buildServiceContractDraft(data, { ...qhc, totalAmount: 0 }).amount).toBe("4000");
     expect(buildServiceContractDraft(data, qhc).shopCategories).toEqual(["产品类"]);
     expect(formatShopCategories(["服务类", "产品类"])).toBe("（政企专用）服务/工程类/货物类");
-    expect(ownCompanyShortName("山东壹知产数字科技有限公司")).toBe("壹知产");
+    expect(ownCompanyShortName("壹采（山东）数字科技有限公司")).toBe("壹知产");
     expect(ownCompanyShortName("济南云集企业管理有限公司")).toBe("云集");
   });
 

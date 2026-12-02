@@ -1,6 +1,7 @@
 export const PORTAL_PERMISSION_OPTIONS = [
   { id: "portal.notice.view", label: "公告列表", hint: "登录后可检索、筛选已采集公告", group: "公告与数据" },
   { id: "portal.stats.view", label: "数据统计", hint: "查看总量、平台分布、成交标签分析与近两周趋势", group: "公告与数据" },
+  { id: "portal.frameBoard.view", label: "框采实时看板", hint: "山东省框架协议采购实时动态；仅购买指定服务后开放", group: "公告与数据" },
   { id: "portal.notice.subscribe", label: "订阅消息", hint: "门户按标签/地区/关键词等订阅，微信服务号每日汇总推送", group: "公告与数据" },
   { id: "portal.order.view", label: "企业订单", hint: "查看本企业销售/服务订单", group: "企业业务" },
   { id: "portal.invoice.view", label: "企业发票", hint: "查看本企业作为买方的发票", group: "企业业务" },
@@ -13,8 +14,13 @@ export const PORTAL_PERMISSION_OPTIONS = [
   { id: "portal.account.manage", label: "企业账号全部管理", hint: "兼容旧配置：蕴含查看/新增/编辑/删除", group: "企业账号", treeHidden: true },
 ] as const;
 
+/** 新建虚拟服务商品默认勾选：不含框采看板（须显式购买指定服务） */
+export const DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS = PORTAL_PERMISSION_OPTIONS
+  .map((item) => item.id)
+  .filter((id) => id !== "portal.frameBoard.view");
+
 export const PORTAL_PERMISSION_GROUPS = [
-  { title: "公告与数据", description: "公告检索、统计与订阅推送" },
+  { title: "公告与数据", description: "公告检索、统计、框采看板与订阅推送" },
   { title: "企业业务", description: "订单、发票、合同只读查看" },
   { title: "企业账号", description: "同企业门户账号的查看与增删改" },
 ] as const;

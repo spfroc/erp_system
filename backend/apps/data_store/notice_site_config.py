@@ -407,11 +407,11 @@ def q_for_mapped_category(category: str, site_id: str = "") -> Q:
     """筛选：命中对照到该映射分类的站点选项。"""
     cat_name = (category or "").strip()
     if not cat_name:
-        return Q(pk__in=[])
+        return Q()
     _sites, categories, options, _links = _load_cache()
     cat = next((item for item in categories if item.get("enabled") and item.get("name") == cat_name), None)
     if not cat:
-        return Q(pk__in=[])
+        return Q()
     option_by_id = {item["id"]: item for item in options if item.get("enabled")}
     q = Q()
     matched = False
@@ -433,4 +433,5 @@ def q_for_mapped_category(category: str, site_id: str = "") -> Q:
         else:
             q |= Q(site_id=sid, notice_type=nt)
         matched = True
-    return q if matched else Q(pk__in=[])
+    # 无命中返回空 Q（falsy），避免调用方把 Q(pk__in=[]) 当成有效条件
+    return q if matched else Q()

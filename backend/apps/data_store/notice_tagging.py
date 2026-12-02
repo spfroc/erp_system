@@ -713,6 +713,10 @@ def period_bounds(
         period = "this_month"
     if period == "today":
         return start_of_day, start_of_day + timedelta(days=1)
+    if period == "last_7_days":
+        return start_of_day - timedelta(days=6), start_of_day + timedelta(days=1)
+    if period == "last_15_days":
+        return start_of_day - timedelta(days=14), start_of_day + timedelta(days=1)
     if period == "last_30_days":
         return start_of_day - timedelta(days=29), start_of_day + timedelta(days=1)
     if period == "this_week":
@@ -729,18 +733,28 @@ def period_bounds(
     return month_start, next_month
 
 
-STAT_PERIODS = frozenset({"today", "last_30_days", "this_week", "this_month", "last_month", "this_year", "custom"})
+STAT_PERIODS = frozenset({
+    "today",
+    "last_7_days",
+    "last_15_days",
+    "last_30_days",
+    "this_week",
+    "this_month",
+    "last_month",
+    "this_year",
+    "custom",
+})
 STATS_MAX_SPAN_DAYS = 366
 
 
 def normalize_stats_period(period: str, start_date: str = "", end_date: str = "") -> str:
-    period = (period or "").strip() or "last_30_days"
+    period = (period or "").strip() or "last_7_days"
     if period == "custom" or (_parse_ymd(start_date) and _parse_ymd(end_date)):
         if _parse_ymd(start_date) and _parse_ymd(end_date):
             return "custom"
-        return "last_30_days"
+        return "last_7_days"
     if period not in STAT_PERIODS:
-        return "last_30_days"
+        return "last_7_days"
     return period
 
 

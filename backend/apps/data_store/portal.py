@@ -53,10 +53,13 @@ PORTAL_SALT = "portal-account"
 PORTAL_MAX_AGE = 60 * 60 * 12
 PORTAL_HANDOFF_SALT = "portal-handoff"
 PORTAL_HANDOFF_MAX_AGE = 120
+PORTAL_FRAME_BOARD_PERMISSION = "portal.frameBoard.view"
+PORTAL_FRAME_SITE_ID = "sd-gpfa-frame"
 PORTAL_PERMISSIONS = (
     "portal.notice.view",
     "portal.notice.subscribe",
     "portal.stats.view",
+    PORTAL_FRAME_BOARD_PERMISSION,
     "portal.order.view",
     "portal.invoice.view",
     "portal.contract.view",
@@ -71,10 +74,14 @@ PORTAL_ACCOUNT_ACTION_PERMISSIONS = (
     "portal.account.edit",
     "portal.account.delete",
 )
-PORTAL_PLATFORM_DEFAULT_PERMISSIONS = tuple(PORTAL_PERMISSIONS)
+PORTAL_PLATFORM_DEFAULT_PERMISSIONS = tuple(
+    key for key in PORTAL_PERMISSIONS if key != PORTAL_FRAME_BOARD_PERMISSION
+)
 SERVICE_PROJECT_INACTIVE_STATUSES = frozenset({"服务到期结束", "项目终止"})
-# 兼容：服务商品未配置 portalEntitlements 时，有效服务项目仍按全部门户权限开放
-PORTAL_ACTIVE_SERVICE_DEFAULT_PERMISSIONS = tuple(PORTAL_PERMISSIONS)
+# 兼容：服务商品未配置 portalEntitlements 时开放常规门户权限，但不含框采看板
+PORTAL_ACTIVE_SERVICE_DEFAULT_PERMISSIONS = tuple(
+    key for key in PORTAL_PERMISSIONS if key != PORTAL_FRAME_BOARD_PERMISSION
+)
 PORTAL_BASELINE_PERMISSIONS = ("portal.notice.view", "portal.notice.subscribe")
 
 
@@ -152,6 +159,18 @@ def org_active_service_product_ids(customer_org_id: str) -> list[str]:
             seen.add(product_id)
             ids.append(product_id)
     return ids
+
+
+def org_latest_service_end_date(customer_org_id: str) -> str:
+    """有效服务项目中最晚到期日（YYYY-MM-DD）；无则空串。"""
+    latest = None
+    for project in iter_active_service_projects(customer_org_id):
+        end = _parse_service_end_date((project.data or {}).get("serviceEndDate"))
+        if end is None:
+            continue
+        if latest is None or end > latest:
+            latest = end
+    return latest.isoformat() if latest else ""
 
 
 _ORG_ENTITLEMENT_CACHE: dict[str, tuple[float, list[str]]] = {}
@@ -382,6 +401,7 @@ def public_account(
     scope = account_site_scope(data)
     data["allowedSites"] = site_options(scope)
     data["siteScope"] = "all" if scope is None else "limited"
+    data["serviceLatestEndDate"] = org_latest_service_end_date(org_id) if org_id else ""
     return data
 
 
@@ -1072,6 +1092,36 @@ def _monthly_deal_amounts(
     return [{"month": key, "amount": totals.get(key, 0)} for key in keys]
 
 
+def _daily_deal_amounts(
+    site_ids: list[str] | None = None,
+    *,
+    start: date,
+    end: date,
+) -> list[dict]:
+    """按天汇总成交公告金额，横轴与发布量日序列对齐。"""
+    keys = _daily_keys_between(start, end)
+    if not keys:
+        return []
+    lo, hi = _publish_dt_bounds(start, end)
+    site_sql, site_params = _site_id_sql(site_ids)
+    force = _parsed_force_index_clause(site_ids)
+    sql = (
+        "SELECT DATE(publish_time), SUM(deal_amount) "
+        f"FROM notice_parsed{force} "
+        f"WHERE notice_kind = '成交公告' AND publish_time >= %s AND publish_time < %s{site_sql} "
+        "GROUP BY DATE(publish_time)"
+    )
+    totals: dict[str, float] = {}
+    with connection.cursor() as cursor:
+        cursor.execute(sql, [_wall_sql(lo), _wall_sql(hi), *site_params])
+        for day, total in cursor.fetchall():
+            if not day:
+                continue
+            key = day.isoformat() if hasattr(day, "isoformat") else str(day)[:10]
+            totals[key] = _money(total)
+    return [{"date": key, "amount": totals.get(key, 0)} for key in keys]
+
+
 def _empty_notice_stats(
     site_ids: list[str] | None = None,
     *,
@@ -1094,6 +1144,7 @@ def _empty_notice_stats(
         "bySite": [],
         "byKind": [],
         "daily": [{"date": key, "count": 0} for key in daily_keys],
+        "dailyDeal": [{"date": key, "amount": 0} for key in daily_keys],
         "monthlyDeal": [{"month": key, "amount": 0} for key in month_keys],
         "sites": site_options(site_ids),
         "noticeKinds": PORTAL_NOTICE_KINDS,
@@ -1190,6 +1241,7 @@ def build_notice_stats(
 
         if light:
             stats["monthlyDeal"] = []
+            stats["dailyDeal"] = []
             stats["daily"] = []
             return stats
 
@@ -1200,7 +1252,10 @@ def build_notice_stats(
                 daily_map[key] = count
         stats["daily"] = [{"date": key, "count": daily_map[key]} for key in daily_map]
 
-        # 4) 月成交：单月窗口直接复用区间成交额，避免再扫解析表
+        # 4) 天成交额（与发布量同周期）
+        stats["dailyDeal"] = _daily_deal_amounts(site_ids, start=range_start, end=range_end)
+
+        # 5) 月成交：兼容旧前端；单月窗口直接复用区间成交额
         month_keys = _month_keys_between(range_start, range_end)
         if len(month_keys) == 1:
             stats["monthlyDeal"] = [{"month": month_keys[0], "amount": deal}]
@@ -1422,16 +1477,31 @@ def portal_notices(request):
     buyer_name = (request.GET.get("buyerName") or "").strip()
     project_code = (request.GET.get("projectCode") or "").strip()
     project_name = (request.GET.get("projectName") or "").strip()
+    supplier_name = (request.GET.get("supplierName") or "").strip()
+    goods_name = (request.GET.get("goodsName") or "").strip()
     region_name = (request.GET.get("regionName") or request.GET.get("region") or "").strip()
     progress = (request.GET.get("progress") or "").strip()
     procurement_mode = (request.GET.get("procurementMode") or request.GET.get("procurement_mode") or "").strip()
     sort = (request.GET.get("sort") or request.GET.get("orderBy") or "").strip()
+    budget_min = (request.GET.get("budgetMin") or request.GET.get("budget_min") or "").strip()
+    budget_max = (request.GET.get("budgetMax") or request.GET.get("budget_max") or "").strip()
+    start_date_from = (request.GET.get("startDateFrom") or request.GET.get("start_date_from") or "").strip()
+    start_date_to = (request.GET.get("startDateTo") or request.GET.get("start_date_to") or "").strip()
+    end_date_from = (request.GET.get("endDateFrom") or request.GET.get("end_date_from") or "").strip()
+    end_date_to = (request.GET.get("endDateTo") or request.GET.get("end_date_to") or "").strip()
+    exclude_notice_kinds = (
+        request.GET.get("excludeNoticeKinds") or request.GET.get("exclude_notice_kinds") or ""
+    ).strip()
 
     deal_kinds = set(PORTAL_DEAL_NOTICE_KINDS)
-    exclude_notice_kinds = ""
     deal_blocked = False
     if not has_analytics:
-        exclude_notice_kinds = ",".join(PORTAL_DEAL_NOTICE_KINDS)
+        # 无数据分析权益时强制排除成交类；与前端传入的 exclude 合并去重
+        blocked = [part.strip() for part in exclude_notice_kinds.split(",") if part.strip()]
+        for kind in PORTAL_DEAL_NOTICE_KINDS:
+            if kind not in blocked:
+                blocked.append(kind)
+        exclude_notice_kinds = ",".join(blocked)
         if notice_kind in deal_kinds:
             notice_kind = ""
             deal_blocked = True
@@ -1456,11 +1526,19 @@ def portal_notices(request):
                 site_ids=scope,
                 publish_date_from=publish_date_from,
                 publish_date_to=publish_date_to,
+                start_date_from=start_date_from,
+                start_date_to=start_date_to,
+                end_date_from=end_date_from,
+                end_date_to=end_date_to,
                 buyer_name=buyer_name,
                 project_code=project_code,
                 project_name=project_name,
+                supplier_name=supplier_name,
+                goods_name=goods_name,
                 region_name=region_name,
                 progress=progress,
+                budget_min=budget_min,
+                budget_max=budget_max,
                 procurement_mode=procurement_mode,
                 sort=sort,
                 exclude_notice_kinds=exclude_notice_kinds,
@@ -1472,9 +1550,9 @@ def portal_notices(request):
         body["publishDateFrom"] = publish_date_from
         body["publishDateTo"] = publish_date_to
         body["hasAnalyticsService"] = has_analytics
-        body["maxLookbackMonths"] = 12 if has_analytics else 6
-        body["defaultLookbackMonths"] = 3
-        body["lookbackClamped"] = bool(lookback_clamped and not has_analytics)
+        body["maxLookbackMonths"] = 6
+        body["defaultLookbackMonths"] = 1
+        body["lookbackClamped"] = bool(lookback_clamped)
         body["dealNoticeBlocked"] = bool(deal_blocked)
         # 普通客户始终标记「成交类受限」，便于前端常驻引导；被拦查询时再强化文案
         body["dealNoticeRestricted"] = bool(not has_analytics)
@@ -1498,6 +1576,15 @@ def portal_notices(request):
             },
             status=503,
         )
+    try:
+        from .portal_watch import enrich_notice_items_with_watch
+
+        items = payload.get("items")
+        if isinstance(items, list) and items:
+            payload["items"] = enrich_notice_items_with_watch(record.id, items)
+    except Exception:
+        # 关注标记失败不影响公告列表主流程
+        pass
     return JsonResponse(payload)
 
 
@@ -1746,6 +1833,169 @@ def portal_me(request):
     return JsonResponse({"data": public_account(record)})
 
 
+PORTAL_ONBOARDING_PLATFORMS = (
+    {
+        "name": "齐鲁云采",
+        "intro": "山东省政府采购网上商城，覆盖全省财政拨付单位，支持多品类经营，约 3 个工作日可完成入驻。",
+    },
+    {
+        "name": "泉E采",
+        "intro": "济南市政府与京东合作的分散采购平台，账期结算更稳妥，适合面向济南财政单位供货。",
+    },
+    {
+        "name": "框架协议",
+        "intro": "山东省政府采购框架协议平台，厂家入围、属地落地，覆盖计算机、复印纸、空调等常用品目。",
+    },
+    {
+        "name": "青慧采",
+        "intro": "青岛政企阳光采购平台，提供入驻代办、代运营与本地项目商机服务。",
+    },
+)
+
+
+@require_http_methods(["GET"])
+def portal_console(request):
+    """门户控制台聚合：欢迎信息、订阅/消息、服务项目摘要与快捷入口所需状态。"""
+    record, error = require_portal(request)
+    if error:
+        return error
+    account = public_account(record)
+    perms = set(expand_portal_permissions(account.get("permissions") or []))
+    has_analytics = _portal_has_analytics_service(account)
+    org_id = str(account.get("customerOrgId") or "").strip()
+    today = timezone.localdate()
+
+    unread_total = 0
+    recent_messages: list[dict] = []
+    if "portal.notice.subscribe" in perms:
+        inbox_qs = PortalNoticeInbox.objects.filter(customer_account_id=record.id)
+        unread_total = inbox_qs.filter(is_read=False).count()
+        highlight_terms = list((account.get("subscription") or {}).get("keywords") or [])
+        recent_messages = [
+            _serialize_inbox_item(row, highlight_terms=highlight_terms)
+            for row in inbox_qs.order_by("-created_at", "-id")[:5]
+        ]
+
+    subscription = account.get("subscription") if isinstance(account.get("subscription"), dict) else {}
+    sub_norm = normalize_subscription(subscription)
+    subscription_summary = {
+        "enabled": bool(sub_norm.get("enabled")),
+        "hasFilters": subscription_has_filters(sub_norm),
+        "keywordCount": len(sub_norm.get("keywords") or []),
+        "regionCount": len(sub_norm.get("regions") or []),
+        "orgTypeCount": len(sub_norm.get("orgTypes") or []),
+        "pushTimes": list(sub_norm.get("pushTimes") or []),
+        "wechatBound": bool(account.get("wechatBound")),
+    }
+
+    services_total = 0
+    services_active = 0
+    services_expiring = 0
+    service_latest_end = ""
+    service_items: list[dict] = []
+    if "portal.order.view" in perms and org_id:
+        from .portal_enterprise import _service_orders_by_project, _service_project_public
+
+        qs = ProjectRecord.objects.filter(is_deleted=False, customer_org_id=org_id, type="服务项目")
+        services_total = qs.count()
+        active_rows = list(iter_active_service_projects(org_id))
+        services_active = len(active_rows)
+        latest_end = None
+        for project in active_rows:
+            end = _parse_service_end_date((project.data or {}).get("serviceEndDate"))
+            if end is None:
+                continue
+            if today <= end <= today + timedelta(days=30):
+                services_expiring += 1
+            if latest_end is None or end > latest_end:
+                latest_end = end
+        service_latest_end = latest_end.isoformat() if latest_end else ""
+        preview_rows = active_rows[:5] if active_rows else list(qs.order_by("-updated_at", "-id")[:5])
+        orders_by_project = _service_orders_by_project({row.id for row in preview_rows})
+        service_items = [
+            _service_project_public(row, service_orders=orders_by_project.get(row.id, []))
+            for row in preview_rows
+        ]
+    elif org_id:
+        service_latest_end = org_latest_service_end_date(org_id)
+
+    invoice_summary = {"total": 0, "items": []}
+    if "portal.invoice.view" in perms and org_id:
+        from .portal_enterprise import _invoice_for_customer_org, _invoice_public
+
+        inv_qs = _invoice_for_customer_org(org_id)
+        invoice_summary["total"] = inv_qs.count()
+        invoice_summary["items"] = [
+            {
+                "id": item.get("id") or "",
+                "invoiceNo": item.get("invoiceNo") or "",
+                "invoiceDate": item.get("invoiceDate") or "",
+                "amount": item.get("amount") or 0,
+                "status": item.get("status") or "",
+                "projectName": item.get("projectName") or "",
+            }
+            for item in (_invoice_public(row) for row in inv_qs[:3])
+        ]
+
+    contract_summary = {"total": 0, "items": []}
+    if "portal.contract.view" in perms and org_id:
+        from .portal_enterprise import _portal_contract_rows_for_org
+
+        contract_rows = _portal_contract_rows_for_org(org_id)
+        contract_summary["total"] = len(contract_rows)
+        contract_summary["items"] = [
+            {
+                "id": item.get("id") or "",
+                "name": item.get("name") or item.get("projectName") or item.get("contractFileName") or "合同",
+                "contractStatus": item.get("contractStatus") or "",
+                "updatedAt": item.get("updatedAt") or "",
+            }
+            for item in contract_rows[:3]
+        ]
+
+    shortcuts = [
+        {"id": "notices", "label": "商机寻源", "hint": "检索采购公告", "permission": "portal.notice.view"},
+        {"id": "watches", "label": "我的关注", "hint": "已关注项目与公告时间线", "permission": "portal.notice.view"},
+        {"id": "subscription", "label": "商机订阅", "hint": "关键词与推送设置", "permission": "portal.notice.subscribe"},
+        {"id": "messages", "label": "我的订阅", "hint": "查看推送记录", "permission": "portal.notice.subscribe"},
+        {"id": "stats", "label": "数据统计", "hint": "成交与趋势分析", "permission": "portal.stats.view"},
+        {"id": "frameBoard", "label": "框采实时看板", "hint": "框架协议实时动态", "permission": PORTAL_FRAME_BOARD_PERMISSION},
+        {"id": "orders", "label": "服务项目", "hint": "服务期与付款", "permission": "portal.order.view"},
+        {"id": "invoices", "label": "发票管理", "hint": "企业发票附件", "permission": "portal.invoice.view"},
+        {"id": "contracts", "label": "合同管理", "hint": "合同附件查看", "permission": "portal.contract.view"},
+        {"id": "accounts", "label": "账号管理", "hint": "企业门户账号", "permission": "portal.account.view"},
+    ]
+    visible_shortcuts = [item for item in shortcuts if item["permission"] in perms]
+
+    return JsonResponse(
+        {
+            "account": {
+                "id": account.get("id") or record.id,
+                "name": account.get("name") or "",
+                "customerName": account.get("customerName") or "",
+                "phone": account.get("phone") or "",
+                "permissions": list(perms),
+            },
+            "hasAnalyticsService": has_analytics,
+            "editionLabel": "数据分析版" if has_analytics else "标准版",
+            "unreadTotal": unread_total,
+            "subscription": subscription_summary,
+            "services": {
+                "total": services_total,
+                "active": services_active,
+                "expiringSoon": services_expiring,
+                "latestEndDate": service_latest_end,
+                "items": service_items,
+            },
+            "invoices": invoice_summary,
+            "contracts": contract_summary,
+            "onboardingPlatforms": list(PORTAL_ONBOARDING_PLATFORMS),
+            "recentMessages": recent_messages,
+            "shortcuts": visible_shortcuts,
+        }
+    )
+
+
 @csrf_exempt
 @require_http_methods(["POST"])
 def portal_handoff_create(request):
@@ -1799,15 +2049,10 @@ def portal_subscription(request):
     payload = {**payload, "pushTimes": push_times}
     normalized = normalize_subscription(payload)
     if wanted_enabled and not subscription_has_filters(normalized):
-        return JsonResponse({"detail": "请至少设置关键词、地区、公告类型或单位中的一项。"}, status=400)
+        return JsonResponse({"detail": "请至少设置地区、单位类型或关键词中的一项。"}, status=400)
     account = public_account(record)
     if not account.get("wechatBound"):
         return JsonResponse({"detail": "请先绑定微信后再设置订阅。"}, status=400)
-    # 普通客户不可订阅「结果」类（成交公告）
-    notice_categories = list(normalized.get("noticeCategories") or [])
-    if not _portal_has_analytics_service(account):
-        notice_categories = [item for item in notice_categories if item != "结果"]
-        normalized = normalize_subscription({**normalized, "noticeCategories": notice_categories})
     data = dict(record.data or {})
     data["subscription"] = {
         "enabled": normalized["enabled"],
@@ -1816,7 +2061,7 @@ def portal_subscription(request):
         "regions": normalized.get("regions") or [],
         "buyers": [],
         "orgTypes": normalized.get("orgTypes") or [],
-        "noticeCategories": notice_categories,
+        "noticeCategories": [],
         "pushTimes": list(normalized.get("pushTimes") or push_times),
     }
     record.data = data
@@ -1833,11 +2078,11 @@ def portal_subscription_options(request):
 
     account = public_account(record)
     has_analytics = _portal_has_analytics_service(account)
-    notice_categories = ["公告", "结果"] if has_analytics else ["公告"]
     return JsonResponse(
         {
             "shandongCities": list(SHANDONG_CITIES),
-            "noticeCategories": notice_categories,
+            # 公告类型订阅已下线；保留空数组兼容旧前端
+            "noticeCategories": [],
             "hasAnalyticsService": has_analytics,
             "orgTypes": list(list_dict_names(KIND_ORG_TYPE, enabled_only=True))
             or ["机关", "教育", "医疗卫生", "公安系统", "事业单位", "其他"],
@@ -2503,17 +2748,24 @@ def _portal_stats_cache_key(
             deal_kind,
         ]
     )
-    return "portal_stats_v2:" + hashlib.md5(raw.encode("utf-8")).hexdigest()
+    # v3: 增加 dailyDeal（天成交额）序列，旧缓存无该字段会导致前端空图
+    return "portal_stats_v3:" + hashlib.md5(raw.encode("utf-8")).hexdigest()
 
 
 def portal_stats(request):
-    record, error = require_portal(request, "portal.stats.view")
+    # 可选：只看某一授权站点（首页分平台卡片 / 下钻 / 框采看板）
+    focus_site = (request.GET.get("siteId") or "").strip()
+    # 框采看板独立权益：仅限框采站点查询；其余统计仍走数据分析权限
+    required = (
+        PORTAL_FRAME_BOARD_PERMISSION
+        if focus_site == PORTAL_FRAME_SITE_ID
+        else "portal.stats.view"
+    )
+    record, error = require_portal(request, required)
     if error:
         return error
     account = public_account(record)
     scope = account_site_scope(account)
-    # 可选：只看某一授权站点（首页分平台卡片 / 下钻）
-    focus_site = (request.GET.get("siteId") or "").strip()
     effective_scope = scope
     if focus_site:
         if scope is not None and focus_site not in scope:
@@ -2523,7 +2775,7 @@ def portal_stats(request):
     start_date = (request.GET.get("startDate") or request.GET.get("start_date") or "").strip()
     end_date = (request.GET.get("endDate") or request.GET.get("end_date") or "").strip()
     period = normalize_stats_period(
-        (request.GET.get("period") or "last_30_days").strip(),
+        (request.GET.get("period") or "last_7_days").strip(),
         start_date,
         end_date,
     )
@@ -2610,6 +2862,7 @@ def portal_stats(request):
                         "lastMonthPurchaseAmount": stats.get("lastMonthPurchaseAmount", 0),
                         "lastMonthDealAmount": stats.get("lastMonthDealAmount", 0),
                         "monthlyDeal": stats.get("monthlyDeal") or [],
+                        "dailyDeal": stats.get("dailyDeal") or [],
                         "daily": stats.get("daily") or [],
                         "bySite": stats.get("bySite") or [],
                         "byKind": stats.get("byKind") or [],

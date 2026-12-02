@@ -68,7 +68,7 @@ def _document_text(document: Document) -> str:
 
 class ServiceContractHelperTests(SimpleTestCase):
     def test_shop_name_strips_company_suffix(self):
-        self.assertEqual(shop_name_from_company("山东壹知产数字科技有限公司"), "山东壹知产数字科技店")
+        self.assertEqual(shop_name_from_company("壹采（山东）数字科技有限公司"), "山东壹知产数字科技店")
         self.assertEqual(shop_name_from_company("济南示例有限责任公司"), "济南示例店")
         self.assertEqual(shop_name_from_company("示例智能科技店"), "示例智能科技店")
 

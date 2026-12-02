@@ -14,9 +14,9 @@ from urllib.request import Request, urlopen
 from django.utils import timezone
 
 PUBLIC_NOTICE_LOOKBACK_MONTHS = 3
-PORTAL_NOTICE_DEFAULT_LOOKBACK_MONTHS = 3
+PORTAL_NOTICE_DEFAULT_LOOKBACK_MONTHS = 1
 PORTAL_NOTICE_BASIC_LOOKBACK_MONTHS = 6
-PORTAL_NOTICE_MAX_LOOKBACK_MONTHS = 12
+PORTAL_NOTICE_MAX_LOOKBACK_MONTHS = 6
 PORTAL_DEAL_NOTICE_KINDS = ("成交公告", "结果公告", "成交结果公告")
 
 
@@ -61,14 +61,11 @@ def clamp_portal_publish_date_from(
 ) -> tuple[str, bool]:
     """门户公告 publishDateFrom。
 
-    - 未传：默认近 3 个月
-    - 有数据分析服务：最早可到近 12 个月
-    - 普通客户：最早可到近 6 个月；更早会被钳制并返回 clamped=True 便于前端引导升级
+    - 未传：默认近 1 个月
+    - 最早可到近 6 个月；更早会被钳制并返回 clamped=True
     """
-    max_months = (
-        PORTAL_NOTICE_MAX_LOOKBACK_MONTHS if has_analytics else PORTAL_NOTICE_BASIC_LOOKBACK_MONTHS
-    )
-    hard_floor = public_notice_min_publish_date(months=max_months)
+    _ = has_analytics  # 商机寻源统一最长半年，不再按数据分析权益放宽
+    hard_floor = public_notice_min_publish_date(months=PORTAL_NOTICE_BASIC_LOOKBACK_MONTHS)
     default_from = public_notice_min_publish_date(months=PORTAL_NOTICE_DEFAULT_LOOKBACK_MONTHS)
     requested = _parse_ymd(raw)
     if requested is None:
@@ -79,7 +76,7 @@ def clamp_portal_publish_date_from(
 
 
 def portal_notice_range_ok(publish_from: str, publish_to: str | None = "") -> tuple[str, str]:
-    """保证查询跨度不超过一年；未传结束日时按今天计算跨度，但仍可不回写结束日。"""
+    """保证查询跨度不超过半年；未传结束日时按今天计算跨度，但仍可不回写结束日。"""
     today = timezone.localdate()
     start = _parse_ymd(publish_from) or public_notice_min_publish_date(
         months=PORTAL_NOTICE_DEFAULT_LOOKBACK_MONTHS
@@ -88,8 +85,9 @@ def portal_notice_range_ok(publish_from: str, publish_to: str | None = "") -> tu
     end = _parse_ymd(publish_to) or today
     if end < start:
         end = start
-    if (end - start).days > 366:
-        start = date.fromordinal(end.toordinal() - 366)
+    max_span_days = 31 * PORTAL_NOTICE_BASIC_LOOKBACK_MONTHS
+    if (end - start).days > max_span_days:
+        start = date.fromordinal(end.toordinal() - max_span_days)
     return start.isoformat(), (end.isoformat() if has_to else "")
 
 from .models import NoticeCollectionRunRecord, NoticeCollectionSourceRecord, NoticeRecord, WebsiteLeadRecord

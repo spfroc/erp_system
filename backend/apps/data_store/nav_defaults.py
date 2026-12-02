@@ -4,6 +4,7 @@ DEFAULT_NAV_CATEGORIES = [
     {"id": "nav-cat-overview", "key": "overview", "label": "总览", "sortOrder": 10, "enabled": True},
     {"id": "nav-cat-business", "key": "business", "label": "业务经营", "sortOrder": 20, "enabled": True},
     {"id": "nav-cat-web", "key": "web", "label": "网站与公告", "sortOrder": 30, "enabled": True},
+    {"id": "nav-cat-tools", "key": "tools", "label": "工具", "sortOrder": 35, "enabled": True},
     {"id": "nav-cat-system", "key": "system", "label": "系统运维", "sortOrder": 40, "enabled": True},
 ]
 
@@ -60,6 +61,7 @@ DEFAULT_NAV_ITEMS = [
     {"id": "nav-item-collectionAccounts", "viewId": "collectionAccounts", "label": "收款账号管理", "categoryKey": "system", "groupKey": "system", "permission": "user.manage", "iconKey": "Banknote", "sortOrder": 10, "enabled": True},
     {"id": "nav-item-optionSettings", "viewId": "optionSettings", "label": "选项管理", "categoryKey": "system", "groupKey": "system", "permission": "user.manage", "iconKey": "BadgeCheck", "sortOrder": 20, "enabled": True},
     {"id": "nav-item-devOps", "viewId": "devOps", "label": "定时任务", "categoryKey": "system", "groupKey": "system", "permission": "dev.ops.view", "iconKey": "Timer", "sortOrder": 25, "enabled": True},
+    {"id": "nav-item-adminTools", "viewId": "adminTools", "label": "小工具", "categoryKey": "tools", "groupKey": "", "permission": "adminTool.view", "iconKey": "Wrench", "sortOrder": 10, "enabled": True},
     {"id": "nav-item-menuSettings", "viewId": "menuSettings", "label": "菜单管理", "categoryKey": "system", "groupKey": "system", "permission": "menu.view", "iconKey": "LayoutList", "sortOrder": 30, "enabled": True},
     {"id": "nav-item-access", "viewId": "access", "label": "用户权限", "categoryKey": "system", "groupKey": "system", "permission": "user.manage", "iconKey": "Users", "sortOrder": 40, "enabled": True},
 ]

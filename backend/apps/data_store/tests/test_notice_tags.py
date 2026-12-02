@@ -209,6 +209,15 @@ class NoticeTagRuleTests(SimpleTestCase):
         self.assertEqual(start.date().isoformat(), "2026-09-28")
         self.assertEqual(end.date().isoformat(), "2026-10-28")
 
+    def test_period_bounds_last_7_and_15_days(self):
+        now = datetime(2026, 10, 27, 12, 0, tzinfo=SHANGHAI)
+        start7, end7 = period_bounds("last_7_days", now)
+        self.assertEqual(start7.date().isoformat(), "2026-10-21")
+        self.assertEqual(end7.date().isoformat(), "2026-10-28")
+        start15, end15 = period_bounds("last_15_days", now)
+        self.assertEqual(start15.date().isoformat(), "2026-10-13")
+        self.assertEqual(end15.date().isoformat(), "2026-10-28")
+
     def test_classify_deal_kind_from_products_and_title(self):
         # 凡有商品明细 → 商品（即使标题像服务）
         goods = classify_deal_kind(

@@ -461,6 +461,7 @@ from apps.data_store.notice_tag_models import (  # noqa: E402,F401
     NoticeTagRule,
 )
 from apps.data_store.notice_push_models import NoticePushLog  # noqa: E402,F401
-from apps.data_store.notice_inbox_models import PortalNoticeInbox  # noqa: E402,F401
+from apps.data_store.notice_inbox_models import PortalNoticeInbox, PortalProjectWatch  # noqa: E402,F401
 from apps.data_store.dev_ops_models import DevOpsJob, DevOpsJobRun  # noqa: E402,F401
+from apps.data_store.admin_tool_models import AdminToolJob  # noqa: E402,F401
 

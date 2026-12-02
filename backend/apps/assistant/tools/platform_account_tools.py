@@ -179,7 +179,6 @@ def _serialize(record: PlatformAccountRecord, names: dict[str, str], *, include_
                     f"账号:{account_name}" if account_name else "",
                     f"密码:{password}" if password else ("密码:已设置" if data.get("accountPasswordMasked") else "密码:未设置"),
                     f"状态:{status}" if status else "",
-                    f"类型:{data.get('qiluAccountType')}" if data.get("qiluAccountType") else "",
                 )
                 if part
             ]
@@ -208,8 +207,6 @@ def _format_confirm_lines(item: dict[str, Any]) -> str:
         f"客户：{item.get('customerName') or item.get('customerOrgId') or '—'}",
         f"平台：{item.get('platform') or '—'}",
     ]
-    if item.get("platform") == "齐鲁云采" or item.get("qiluAccountType"):
-        lines.append(f"类型：{item.get('qiluAccountType') or '—'}")
     lines.append(f"账号：{item.get('accountName') or '—'}")
     if item.get("accountPassword"):
         lines.append(f"密码：{item.get('accountPassword')}")
@@ -393,16 +390,10 @@ def _platform_account_create(*, params: dict[str, Any], user_data: dict) -> dict
     assert org is not None
     now = timezone.now().isoformat()
     record_id = f"pa-{uuid.uuid4().hex[:12]}"
-    qilu_type = str(merged.get("qiluAccountType") or "").strip()
-    if platform == "齐鲁云采" and qilu_type not in {"电商/代理商", "定点"}:
-        qilu_type = "电商/代理商"
-    if platform != "齐鲁云采":
-        qilu_type = ""
     payload = {
         "id": record_id,
         "customerOrgId": org.id,
         "platform": platform,
-        "qiluAccountType": qilu_type or None,
         "accountName": account_name,
         "accountPasswordMasked": password,
         "merchantId": str(merged.get("merchantId") or "").strip() or None,

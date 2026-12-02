@@ -5,6 +5,7 @@ import { createCollectionItem, createId, patchCollectionItem, queryCollection, A
 import { CopyableLine, Pagination, SearchField } from "./listUi";
 import { PortalPermissionTree } from "./PortalPermissionTree";
 import {
+  DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS,
   PORTAL_PERMISSION_OPTIONS,
   PORTAL_SITE_OPTIONS,
   type PortalPermission,
@@ -52,8 +53,8 @@ const emptyForm = {
   customerOrgId: "",
   customerName: "",
   status: "启用" as "启用" | "停用",
-  permissions: PORTAL_PERMISSION_OPTIONS.map((item) => item.id) as PortalPermission[],
-  orgEntitlements: PORTAL_PERMISSION_OPTIONS.map((item) => item.id) as PortalPermission[],
+  permissions: [...DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS] as PortalPermission[],
+  orgEntitlements: [...DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS] as PortalPermission[],
   siteScope: "all" as "all" | "limited",
   allowedSiteIds: [] as string[],
 };
@@ -171,7 +172,7 @@ export function CustomerAccountsPanel({
   }
 
   async function loadOrgEntitlements(orgId: string): Promise<PortalPermission[]> {
-    if (!orgId) return PORTAL_PERMISSION_OPTIONS.map((item) => item.id);
+    if (!orgId) return [...DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS] as PortalPermission[];
     try {
       const response = await fetch(apiUrl(`/api/customer-orgs/${encodeURIComponent(orgId)}/portal-entitlements/`), {
         credentials: "include",
@@ -186,7 +187,7 @@ export function CustomerAccountsPanel({
       );
     } catch (error) {
       if (error instanceof AuthExpiredError) throw error;
-      return PORTAL_PERMISSION_OPTIONS.map((item) => item.id);
+      return [...DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS] as PortalPermission[];
     }
   }
 
@@ -200,7 +201,7 @@ export function CustomerAccountsPanel({
     setEditing(item);
     const limited = Array.isArray(item.allowedSiteIds);
     const orgId = item.customerOrgId || "";
-    const caps = (item.orgEntitlements || PORTAL_PERMISSION_OPTIONS.map((opt) => opt.id)) as PortalPermission[];
+    const caps = (item.orgEntitlements || DEFAULT_VIRTUAL_SERVICE_PORTAL_ENTITLEMENTS) as PortalPermission[];
     setForm({
       name: item.name,
       phone: item.phone,

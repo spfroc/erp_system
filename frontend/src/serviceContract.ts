@@ -11,7 +11,7 @@ export const SHOP_CATEGORY_OPTIONS = [
 ] as const;
 
 export const OWN_COMPANY_SHORT_NAMES: Record<string, string> = {
-  "山东壹知产数字科技有限公司": "壹知产",
+  "壹采（山东）数字科技有限公司": "壹知产",
   "济南云集企业管理有限公司": "云集",
 };
 

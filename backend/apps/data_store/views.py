@@ -557,45 +557,28 @@ def _collection_public_data(collection: str, record) -> dict:
     return data
 
 
-def _platform_account_type_key(data: dict) -> str:
-    platform = str(data.get("platform") or "").strip()
-    if platform != "齐鲁云采":
-        return ""
-    return str(data.get("qiluAccountType") or "").strip()
-
-
 def _platform_account_conflict(data: dict, existing=None) -> JsonResponse | None:
-    """同一客户 + 同一平台 + 同一类型（齐鲁云采）只允许一条有效账号。"""
+    """同一客户 + 同一平台只允许一条有效账号。"""
     org_id = str(data.get("customerOrgId") or "").strip()
     platform = str(data.get("platform") or "").strip()
     if not org_id:
         return JsonResponse({"detail": "请选择关联客户企业。"}, status=400)
     if not platform:
         return JsonResponse({"detail": "请选择平台。"}, status=400)
-    qilu_type = _platform_account_type_key(data)
-    if platform == "齐鲁云采" and qilu_type not in {"电商/代理商", "定点"}:
-        return JsonResponse({"detail": "齐鲁云采账号请选择类型：电商/代理商 或 定点。"}, status=400)
 
     queryset = PlatformAccountRecord.objects.filter(is_deleted=False, customer_org_id=org_id, platform=platform)
     exclude_id = (existing.id if existing is not None else None) or data.get("id")
     if exclude_id:
         queryset = queryset.exclude(id=exclude_id)
-    if platform == "齐鲁云采":
-        queryset = queryset.filter(data__qiluAccountType=qilu_type)
-    else:
-        # 非齐鲁云采不区分类型；历史误写 qiluAccountType 也视作同平台冲突。
-        pass
     duplicate = queryset.first()
     if not duplicate:
         return None
     account_name = str((duplicate.data or {}).get("accountName") or duplicate.account_name or "").strip()
-    type_label = f"「{qilu_type}」" if qilu_type else ""
-    detail = f"该客户在「{platform}」{type_label}已有平台账号"
+    detail = f"该客户在「{platform}」已有平台账号"
     if account_name:
         detail += f"（{account_name}）"
-    detail += "，同一客户同一平台同一类型只能保留一条。"
+    detail += "，同一客户同一平台只能保留一条。"
     return JsonResponse({"detail": detail}, status=409)
-
 
 def _enrich_platform_account_items(items: list[dict]) -> list[dict]:
     org_ids = sorted({str(item.get("customerOrgId") or "").strip() for item in items if item.get("customerOrgId")})
@@ -743,6 +726,8 @@ PERMISSION_ALIASES = {
     "serviceOrder.manage": ("serviceOrder.manage", "project.edit", "onboarding.manage", "finance.manage"),
     "menu.view": ("menu.view", "menu.manage"),
     "mallCustomer.view": ("mallCustomer.view", "mallCustomer.manage"),
+    "adminTool.view": ("adminTool.view", "customerDuplicateScreen.run"),
+    "customerDuplicateScreen.run": ("customerDuplicateScreen.run",),
 }
 
 

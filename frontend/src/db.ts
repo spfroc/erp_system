@@ -464,7 +464,7 @@ export function migrateData(current: Partial<AppData>): AppData {
         ...merged,
         buyerName: "郓城金木商贸销售有限公司",
         buyerTaxNo: "91371725MA3WE8QPXA",
-        sellerName: "山东壹知产数字科技有限公司",
+        sellerName: "壹采（山东）数字科技有限公司",
         sellerTaxNo: "91370103MA3T1BXA6N",
         amountWithoutTax: 12831.86,
         taxAmount: 1668.14,

@@ -410,7 +410,7 @@ def qlyc_home_blocks() -> list[dict]:
                 "phone": "0531-86099058",
                 "mobile": "13105315957",
                 "email": "Wangyunlei@yizhichan.co",
-                "address": "济南市市中区大观园街道纬二路49号汇宝大厦2106A",
+                "address": "山东济南市历下区恒联广场B座409",
             },
         ),
     ]
@@ -423,7 +423,7 @@ _YICAI_SEO_DESCRIPTION = (
 )
 _YICAI_SEO_KEYWORDS = (
     "壹采, 齐鲁云采, 泉E采, 山东省政府采购网上商城, 济南市政府采购, 政企采购平台, 电商服务平台, "
-    "政府采购入驻, 框架协议平台, 供应商服务, 山东壹知产数字科技有限公司, 齐鲁云采入驻条件, "
+    "政府采购入驻, 框架协议平台, 供应商服务, 壹采（山东）数字科技有限公司, 齐鲁云采入驻条件, "
     "泉E采代办流程, 框架协议平台入围, 政府采购供应商服务, 办公用品政府采购, IT设备供应商入驻, 济南市政府采购平台"
 )
 
@@ -440,7 +440,7 @@ def _org_json_ld(*, name: str, alternate: str, url: str, description: str) -> st
         "address": {
             "@type": "PostalAddress",
             "addressLocality": "济南市市中区",
-            "streetAddress": "大观园街道纬二路49号汇宝大厦2106A",
+            "streetAddress": "历下区恒联广场B座409",
         },
         "telephone": "0531-86099058",
         "email": "Wangyunlei@yizhichan.co",
@@ -462,7 +462,7 @@ OFFICIAL_SEO_DEFAULTS: dict[str, dict[str, Any]] = {
         "robotsTxt": "User-agent: *\nAllow: /\n\nSitemap: https://www.qlyc.co/sitemap.xml\nSitemap: https://www.qlyc.co/sitemap-notices.xml",
         "sitemapUrls": ["https://www.qlyc.co/sitemap.xml", "https://www.qlyc.co/sitemap-notices.xml"],
         "jsonLd": _org_json_ld(
-            name="山东壹知产数字科技有限公司",
+            name="壹采（山东）数字科技有限公司",
             alternate="壹采",
             url="https://www.qlyc.co",
             description="专业的政企采购电商服务平台，提供齐鲁云采、框架协议、泉E采等政府采购平台一站式入驻与运营服务。",
@@ -476,7 +476,7 @@ OFFICIAL_SEO_DEFAULTS: dict[str, dict[str, Any]] = {
         "robotsTxt": "User-agent: *\nAllow: /\n\nSitemap: https://www.yizhichan.co/sitemap.xml\nSitemap: https://www.yizhichan.co/sitemap-notices.xml",
         "sitemapUrls": ["https://www.yizhichan.co/sitemap.xml", "https://www.yizhichan.co/sitemap-notices.xml"],
         "jsonLd": _org_json_ld(
-            name="山东壹知产数字科技有限公司",
+            name="壹采（山东）数字科技有限公司",
             alternate="壹采",
             url="https://www.yizhichan.co",
             description="专业的政企采购电商服务平台，提供齐鲁云采、框架协议、泉E采等政府采购平台一站式入驻与运营服务。",
@@ -494,7 +494,7 @@ OFFICIAL_SEO_DEFAULTS: dict[str, dict[str, Any]] = {
         ),
         "sitemapUrls": ["https://www.jinanyunji.com/sitemap.xml", "https://www.jinanyunji.com/sitemap-notices.xml"],
         "jsonLd": _org_json_ld(
-            name="山东壹知产数字科技有限公司",
+            name="壹采（山东）数字科技有限公司",
             alternate="壹采",
             url="https://www.jinanyunji.com",
             description="专业的政企采购电商服务平台，提供齐鲁云采、框架协议、泉E采等政府采购平台一站式入驻与运营服务。",
@@ -528,7 +528,7 @@ _YICAI_CONTACT = {
     "wechatQrUrl": "/image/wx.png",
     "email": "Wangyunlei@yizhichan.co",
     "contactName": "王老师",
-    "address": "济南市市中区大观园街道纬二路49号汇宝大厦2106A",
+    "address": "山东济南市历下区恒联广场B座409",
 }
 
 _YICAI_INDUSTRIES = [
@@ -568,7 +568,7 @@ _YICAI_FOOTER = {
 }
 
 _YICAI_BEIAN = {
-    "copyright": "© 2023-2025 山东壹知产数字科技有限公司 版权所有",
+    "copyright": "© 2023-2025 壹采（山东）数字科技有限公司 版权所有",
     "icpText": "鲁ICP备2021004355号",
     "icpUrl": "https://beian.miit.gov.cn/#/Integrated/index",
     "telecomLicense": "电信增值业务许可证：鲁B2-20210548",
@@ -596,7 +596,7 @@ _QHC_FOOTER = {
 }
 
 _QHC_BEIAN = {
-    "copyright": "© 2023-2025 山东壹知产数字科技有限公司 版权所有",
+    "copyright": "© 2023-2025 壹采（山东）数字科技有限公司 版权所有",
     "icpText": "鲁ICP备2021004355号",
     "icpUrl": "https://beian.miit.gov.cn/#/Integrated/index",
     "telecomLicense": "电信增值业务许可证：鲁B2-20210548",
@@ -617,10 +617,10 @@ SITE_SEEDS = [
         "brandSeparator": "·",
         "heroTitle": "政企采购电商服务平台",
         "heroSubtitle": "济南泉E采阳光采购平台 | 齐鲁云采 | 框架协议等政府采购平台一站式入驻与运营服务",
-        "companyName": "山东壹知产数字科技有限公司",
+        "companyName": "壹采（山东）数字科技有限公司",
         "phone": "0531-86099058",
         "email": "Wangyunlei@yizhichan.co",
-        "address": "济南市市中区大观园街道纬二路49号汇宝大厦2106A",
+        "address": "山东济南市历下区恒联广场B座409",
         "contact": _YICAI_CONTACT,
         "industries": _YICAI_INDUSTRIES,
         "inquiryPlatforms": _YICAI_INQUIRY_PLATFORMS,
@@ -640,7 +640,7 @@ SITE_SEEDS = [
         "domains": ["www.jinanyunji.com"],
         "mirrorKey": "jinanyunji",
         "brand": "济南云集",
-        "companyName": "山东壹知产数字科技有限公司",
+        "companyName": "壹采（山东）数字科技有限公司",
         "phone": "0531-86099058",
         "contact": {**_YICAI_CONTACT},
         "industries": list(_YICAI_INDUSTRIES),
@@ -660,10 +660,10 @@ SITE_SEEDS = [
         "domains": ["www.qinghuicai.cn"],
         "mirrorKey": "qinghuicai",
         "brand": "青慧采",
-        "companyName": "山东壹知产数字科技有限公司",
+        "companyName": "壹采（山东）数字科技有限公司",
         "phone": "0531-86099058",
         "email": "Wangyunlei@yizhichan.co",
-        "address": "济南市市中区大观园街道纬二路49号汇宝大厦2106A",
+        "address": "山东济南市历下区恒联广场B座409",
         "contact": {**_YICAI_CONTACT},
         # 青慧采首页无「常见行业」区块，保持空列表。
         "industries": [],

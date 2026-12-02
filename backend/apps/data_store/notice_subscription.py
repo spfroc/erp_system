@@ -1,4 +1,12 @@
-"""门户公告订阅：结构规范化与多维匹配。"""
+"""门户公告订阅：结构规范化与多维匹配。
+
+匹配规则：
+- 不同条件维度之间为「且」（地区 ∧ 单位类型 ∧ 关键词）
+- 同一维度多个取值之间为「或」
+- 未设置的维度不参与过滤
+- 评估优先级：地区 > 单位类型 > 关键词（短路）
+- 关键词同时匹配标题（含项目名）与公告正文
+"""
 
 from __future__ import annotations
 
@@ -153,17 +161,9 @@ def validate_push_times(value: Any) -> tuple[list[str], str | None]:
 
 
 def normalize_notice_categories(value: Any) -> list[str]:
-    raw = value
-    if isinstance(value, str):
-        raw = _split_keywords(value)
-    if not isinstance(raw, list):
-        return []
-    out: list[str] = []
-    for item in raw:
-        text = str(item or "").strip()
-        if text in NOTICE_CATEGORIES and text not in out:
-            out.append(text)
-    return out
+    """公告类型订阅已下线；保留函数仅兼容旧调用，始终返回空。"""
+    del value
+    return []
 
 
 def classify_notice_category(notice_kind: str = "") -> str:
@@ -178,16 +178,14 @@ def classify_notice_category(notice_kind: str = "") -> str:
 def normalize_subscription(payload: dict | None) -> dict[str, Any]:
     raw = payload if isinstance(payload, dict) else {}
     keywords = _string_list(raw.get("keywords"))
-    # 标签已下线：规范化时清空，避免旧数据继续生效
+    # 标签 / 公告类型已下线：规范化时清空，避免旧数据继续生效
     content_tags: list[str] = []
     org_types = _string_list(raw.get("orgTypes") or raw.get("org_types"), item_len=32)
     buyers: list[str] = []
     regions = _normalize_regions(raw.get("regions") or raw.get("cities"))
-    notice_categories = normalize_notice_categories(
-        raw.get("noticeCategories") or raw.get("notice_categories") or raw.get("noticeTypes")
-    )
+    notice_categories: list[str] = []
     push_times, _ = validate_push_times(raw.get("pushTimes") or raw.get("push_times"))
-    has_filters = bool(keywords or org_types or regions or notice_categories)
+    has_filters = bool(keywords or org_types or regions)
     enabled = bool(raw.get("enabled")) and has_filters
     return {
         "enabled": enabled,
@@ -203,26 +201,19 @@ def normalize_subscription(payload: dict | None) -> dict[str, Any]:
 
 
 def subscription_has_filters(sub: dict[str, Any]) -> bool:
-    return bool(
-        (sub.get("keywords") or [])
-        or (sub.get("regions") or [])
-        or (sub.get("orgTypes") or [])
-        or (sub.get("noticeCategories") or [])
-    )
+    return bool((sub.get("keywords") or []) or (sub.get("regions") or []) or (sub.get("orgTypes") or []))
 
 
 def subscription_summary(sub: dict[str, Any]) -> str:
     parts: list[str] = []
-    if sub.get("noticeCategories"):
-        parts.append("类型:" + "/".join(sub["noticeCategories"]))
     if sub.get("regions"):
         region_bits = [str(row.get("city") or "") for row in sub["regions"][:4] if row.get("city")]
         if region_bits:
             parts.append("地区:" + "/".join(region_bits))
-    if sub.get("keywords"):
-        parts.append("关键词:" + "/".join(sub["keywords"][:3]))
     if sub.get("orgTypes"):
         parts.append("单位:" + "/".join(sub["orgTypes"][:2]))
+    if sub.get("keywords"):
+        parts.append("关键词:" + "/".join(sub["keywords"][:3]))
     if sub.get("pushTimes"):
         parts.append("推送:" + "/".join(sub["pushTimes"][:3]))
     text = "；".join(parts) if parts else "未设置条件"
@@ -237,15 +228,59 @@ def _region_match(notice_region: dict[str, str], rule: dict[str, str]) -> bool:
             continue
         actual = (notice_region.get(key) or "").strip()
         if not actual:
-            # city 规则可用 region_name 兜底，由上层处理
-            if key == "city":
-                return False
             return False
         wanted_norm = _normalize_city_name(wanted) if key == "city" else wanted
         actual_norm = _normalize_city_name(actual) if key == "city" else actual
         if wanted_norm not in actual_norm and actual_norm not in wanted_norm:
             return False
     return True
+
+
+def _matches_regions(
+    *,
+    rules: list[dict[str, str]],
+    province: str,
+    city: str,
+    district: str,
+    region_name: str,
+) -> bool:
+    if not rules:
+        return True
+    notice_region = {
+        "province": province or "",
+        "city": city or "",
+        "district": district or "",
+    }
+    if not any(notice_region.values()) and region_name:
+        notice_region = {"province": region_name, "city": region_name, "district": ""}
+    if any(_region_match(notice_region, rule) for rule in rules):
+        return True
+    fallback = region_name or "".join(notice_region.values())
+    for rule in rules:
+        needle = str(rule.get("city") or "").strip()
+        if needle and (needle in fallback or _normalize_city_name(needle) in _normalize_city_name(fallback)):
+            return True
+    return False
+
+
+def _matches_org_types(*, rules: list[str], org_type: str) -> bool:
+    if not rules:
+        return True
+    org = (org_type or "").strip()
+    return bool(org and org in rules)
+
+
+def _matches_keywords(
+    *,
+    rules: list[str],
+    title: str = "",
+    project_name: str = "",
+    content: str = "",
+) -> bool:
+    if not rules:
+        return True
+    blob = f"{title or ''} {project_name or ''} {content or ''}"
+    return any(keyword in blob for keyword in rules)
 
 
 def notice_matches_subscription(
@@ -255,6 +290,7 @@ def notice_matches_subscription(
     project_name: str = "",
     buyer_name: str = "",
     content_tag: str = "",
+    content: str = "",
     org_type: str = "",
     province: str = "",
     city: str = "",
@@ -262,46 +298,33 @@ def notice_matches_subscription(
     region_name: str = "",
     notice_kind: str = "",
 ) -> bool:
-    """公告类型为「且」过滤；关键词/地区/单位之间为「或」。"""
-    del content_tag, buyer_name  # 标签与采购人条件已下线
+    """地区 > 单位类型 > 关键词；同维多值「或」，异维「且」。关键词匹配标题与正文。"""
+    del content_tag, buyer_name, notice_kind  # 标签/采购人/公告类型条件已下线
     sub = normalize_subscription(subscription)
     if not subscription_has_filters(sub):
         return False
 
-    categories = sub.get("noticeCategories") or []
-    if categories:
-        if classify_notice_category(notice_kind) not in categories:
-            return False
+    # 1) 地区（最高优先级）
+    if not _matches_regions(
+        rules=list(sub.get("regions") or []),
+        province=province,
+        city=city,
+        district=district,
+        region_name=region_name,
+    ):
+        return False
 
-    title_blob = f"{title or ''} {project_name or ''}"
-    notice_region = {
-        "province": province or "",
-        "city": city or "",
-        "district": district or "",
-    }
-    if not any(notice_region.values()) and region_name:
-        notice_region = {"province": region_name, "city": region_name, "district": ""}
+    # 2) 单位类型
+    if not _matches_org_types(rules=list(sub.get("orgTypes") or []), org_type=org_type):
+        return False
 
-    other_filters = bool(sub["keywords"] or sub["orgTypes"] or sub["regions"])
-    if not other_filters:
-        # 仅选了公告类型时，类型命中即可
-        return bool(categories)
+    # 3) 关键词（标题 + 正文）
+    if not _matches_keywords(
+        rules=list(sub.get("keywords") or []),
+        title=title,
+        project_name=project_name,
+        content=content,
+    ):
+        return False
 
-    if sub["keywords"] and any(keyword in title_blob for keyword in sub["keywords"]):
-        return True
-
-    if sub["orgTypes"]:
-        org = (org_type or "").strip()
-        if org and org in sub["orgTypes"]:
-            return True
-
-    if sub["regions"]:
-        if any(_region_match(notice_region, rule) for rule in sub["regions"]):
-            return True
-        fallback = region_name or "".join(notice_region.values())
-        for rule in sub["regions"]:
-            needle = str(rule.get("city") or "").strip()
-            if needle and (needle in fallback or _normalize_city_name(needle) in _normalize_city_name(fallback)):
-                return True
-
-    return False
+    return True
