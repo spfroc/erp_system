@@ -283,16 +283,57 @@ def _match_invoice_item_tail(line: str) -> re.Match[str] | None:
     )
 
 
+def _split_merged_qty_unit_price(
+    price_token: str, amount: float | None
+) -> tuple[float, float] | None:
+    """PDF 常把数量与单价粘成一个 token（如 2 + 5486.72… → 25486.72…）。
+
+    按前导整数拆分，并用 数量×单价≈金额 校验。
+    """
+    if amount is None or not price_token or "." not in price_token:
+        return None
+    int_part, frac = price_token.split(".", 1)
+    if not int_part.isdigit() or not frac.isdigit():
+        return None
+    # 数量通常 1~4 位；保留至少一位给单价整数部分
+    for qty_len in range(1, min(4, len(int_part))):
+        qty = float(int_part[:qty_len])
+        price_str = f"{int_part[qty_len:]}.{frac}"
+        if not price_str[0].isdigit() or price_str.startswith("."):
+            continue
+        unit_price = money_to_float(price_str)
+        if qty <= 0 or unit_price is None or unit_price <= 0:
+            continue
+        if abs(qty * unit_price - amount) < 0.02:
+            return qty, unit_price
+    return None
+
+
 def _infer_quantity(amount: float | None, unit_price: float | None) -> float | None:
-    """数量列为空时，用金额/单价反推，并取能回乘到金额的最短小数。"""
+    """数量列为空且无法拆分粘连时，仅在结果接近整数/简单小数时反推。"""
     if amount is None or unit_price is None or abs(unit_price) < 1e-12:
         return None
     raw = amount / unit_price
-    for decimals in (2, 3, 4, 5, 6, 8, 10, 12):
+    for decimals in (0, 1, 2, 3):
         candidate = round(raw, decimals)
-        if abs(candidate * unit_price - amount) < 0.015:
-            return candidate
-    return round(raw, 12)
+        if candidate <= 0:
+            continue
+        if abs(candidate * unit_price - amount) < 0.02:
+            return float(candidate) if decimals else float(int(candidate))
+    return None
+
+
+def _recover_missing_quantity(
+    *,
+    price_token: str,
+    amount: float | None,
+    unit_price: float | None,
+) -> tuple[float | None, float | None]:
+    """恢复缺失数量：优先拆粘连单价，再谨慎反推。返回 (quantity, unit_price)。"""
+    split = _split_merged_qty_unit_price(price_token, amount)
+    if split is not None:
+        return split
+    return _infer_quantity(amount, unit_price), unit_price
 
 
 def _line_items_amount_gap(items: list[dict[str, Any]], amount_without_tax: float | None) -> float | None:
@@ -364,7 +405,11 @@ def parse_invoice_line_items(text: str) -> list[dict[str, Any]]:
         amount = money_to_float(groups["amount"])
         quantity = money_to_float(groups["quantity"]) if groups.get("quantity") is not None else None
         if quantity is None:
-            quantity = _infer_quantity(amount, unit_price)
+            quantity, unit_price = _recover_missing_quantity(
+                price_token=str(groups.get("unit_price") or ""),
+                amount=amount,
+                unit_price=unit_price,
+            )
         items.append(
             {
                 "product_name": product_name,

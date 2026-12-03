@@ -350,8 +350,8 @@ LQ-1600KIVH针式打印机
     assert "4737.55" not in (result["line_items"][3]["raw"] or "")
 
 
-def test_parse_invoice_text_infers_quantity_when_qty_column_blank():
-    """数量列为空时仍解析明细，并用金额/单价反推数量；换行型号并入规格。"""
+def test_parse_invoice_text_splits_merged_qty_and_unit_price():
+    """数量与单价被 PDF 粘成 25486.72… 时拆回 2 × 5486.72…；换行型号并入规格。"""
     text = """
 电子发票（增值税专用发票）
 发票号码：26372000005999073376
@@ -370,12 +370,13 @@ def test_parse_invoice_text_infers_quantity_when_qty_column_blank():
     assert result["invoice_no"] == "26372000005999073376"
     assert result["total_amount"] == 47560.0
     assert len(result["line_items"]) == 4
-    missing_qty = next(item for item in result["line_items"] if "RFD-120LW" in (item["specification"] or ""))
-    assert missing_qty["product_name"] == "空调"
-    assert "8Y-PA401(1)A" in (missing_qty["specification"] or "")
-    assert missing_qty["amount"] == 10973.45
-    assert missing_qty["quantity"] is not None
-    assert abs(missing_qty["quantity"] * missing_qty["unit_price"] - missing_qty["amount"]) < 0.02
+    merged = next(item for item in result["line_items"] if "RFD-120LW" in (item["specification"] or ""))
+    assert merged["product_name"] == "空调"
+    assert "8Y-PA401(1)A" in (merged["specification"] or "")
+    assert merged["quantity"] == 2
+    assert abs((merged["unit_price"] or 0) - 5486.725663716814) < 1e-6
+    assert merged["amount"] == 10973.45
+    assert abs(merged["quantity"] * merged["unit_price"] - merged["amount"]) < 0.02
     assert "line_items_amount_gap" not in result
     assert round(sum(item["amount"] for item in result["line_items"]), 2) == 42088.5
 
