@@ -214,6 +214,35 @@ INVOICE_ITEM_TAIL_COMPACT_FALLBACK_RE = re.compile(
     r"(?P<tax_rate>[0-9]+(?:\.[0-9]+)?%)"
     r"(?P<tax_amount>[0-9]+(?:\.[0-9]+)?)\s*$",
 )
+# 部分版式数量列为空：单位后直接跟单价/金额/税率/税额（如空调明细漏印数量）。
+INVOICE_ITEM_TAIL_NO_QTY_RE = re.compile(
+    rf"(?P<unit>{INVOICE_ITEM_UNIT_RE})\s+"
+    r"(?P<unit_price>[0-9]+(?:\.[0-9]+)?)\s+"
+    r"(?P<amount>[0-9]+(?:\.[0-9]+)?)\s+"
+    r"(?P<tax_rate>[0-9]+(?:\.[0-9]+)?%)\s+"
+    r"(?P<tax_amount>[0-9]+(?:\.[0-9]+)?)\s*$",
+)
+INVOICE_ITEM_TAIL_NO_QTY_FALLBACK_RE = re.compile(
+    rf"(?P<unit>{INVOICE_ITEM_UNIT_FALLBACK_RE})\s+"
+    r"(?P<unit_price>[0-9]+(?:\.[0-9]+)?)\s+"
+    r"(?P<amount>[0-9]+(?:\.[0-9]+)?)\s+"
+    r"(?P<tax_rate>[0-9]+(?:\.[0-9]+)?%)\s+"
+    r"(?P<tax_amount>[0-9]+(?:\.[0-9]+)?)\s*$",
+)
+INVOICE_ITEM_TAIL_NO_QTY_COMPACT_RE = re.compile(
+    rf"(?P<unit>{INVOICE_ITEM_UNIT_RE})"
+    r"(?P<unit_price>[0-9]+\.[0-9]+)"
+    r"(?P<amount>[0-9]+\.[0-9]+)"
+    r"(?P<tax_rate>[0-9]+(?:\.[0-9]+)?%)"
+    r"(?P<tax_amount>[0-9]+(?:\.[0-9]+)?)\s*$",
+)
+INVOICE_ITEM_TAIL_NO_QTY_COMPACT_FALLBACK_RE = re.compile(
+    rf"(?P<unit>{INVOICE_ITEM_UNIT_FALLBACK_RE})"
+    r"(?P<unit_price>[0-9]+\.[0-9]+)"
+    r"(?P<amount>[0-9]+\.[0-9]+)"
+    r"(?P<tax_rate>[0-9]+(?:\.[0-9]+)?%)"
+    r"(?P<tax_amount>[0-9]+(?:\.[0-9]+)?)\s*$",
+)
 INVOICE_ITEM_START_RE = re.compile(r"\*[^*]+\*")
 
 
@@ -241,13 +270,29 @@ def _invoice_detail_lines(text: str) -> list[str]:
 
 
 def _match_invoice_item_tail(line: str) -> re.Match[str] | None:
-    """先匹配已知单位，再回退到短中文/英文单位，避免「节」等未收录单位整行丢失。"""
+    """先匹配带数量尾部，再匹配数量列为空的尾部；已知单位优先于短单位回退。"""
     return (
         INVOICE_ITEM_TAIL_RE.search(line)
         or INVOICE_ITEM_TAIL_COMPACT_RE.search(line)
         or INVOICE_ITEM_TAIL_FALLBACK_RE.search(line)
         or INVOICE_ITEM_TAIL_COMPACT_FALLBACK_RE.search(line)
+        or INVOICE_ITEM_TAIL_NO_QTY_RE.search(line)
+        or INVOICE_ITEM_TAIL_NO_QTY_COMPACT_RE.search(line)
+        or INVOICE_ITEM_TAIL_NO_QTY_FALLBACK_RE.search(line)
+        or INVOICE_ITEM_TAIL_NO_QTY_COMPACT_FALLBACK_RE.search(line)
     )
+
+
+def _infer_quantity(amount: float | None, unit_price: float | None) -> float | None:
+    """数量列为空时，用金额/单价反推，并取能回乘到金额的最短小数。"""
+    if amount is None or unit_price is None or abs(unit_price) < 1e-12:
+        return None
+    raw = amount / unit_price
+    for decimals in (2, 3, 4, 5, 6, 8, 10, 12):
+        candidate = round(raw, decimals)
+        if abs(candidate * unit_price - amount) < 0.015:
+            return candidate
+    return round(raw, 12)
 
 
 def _line_items_amount_gap(items: list[dict[str, Any]], amount_without_tax: float | None) -> float | None:
@@ -314,16 +359,22 @@ def parse_invoice_line_items(text: str) -> list[dict[str, Any]]:
         product_name, specification = _split_invoice_item_name_spec(body)
         if not product_name:
             continue
+        groups = tail.groupdict()
+        unit_price = money_to_float(groups["unit_price"])
+        amount = money_to_float(groups["amount"])
+        quantity = money_to_float(groups["quantity"]) if groups.get("quantity") is not None else None
+        if quantity is None:
+            quantity = _infer_quantity(amount, unit_price)
         items.append(
             {
                 "product_name": product_name,
                 "specification": specification,
-                "unit": tail.group("unit"),
-                "quantity": money_to_float(tail.group("quantity")),
-                "unit_price": money_to_float(tail.group("unit_price")),
-                "amount": money_to_float(tail.group("amount")),
-                "tax_rate": tail.group("tax_rate"),
-                "tax_amount": money_to_float(tail.group("tax_amount")),
+                "unit": groups["unit"],
+                "quantity": quantity,
+                "unit_price": unit_price,
+                "amount": amount,
+                "tax_rate": groups["tax_rate"],
+                "tax_amount": money_to_float(groups["tax_amount"]),
                 "raw": line,
             }
         )
@@ -371,6 +422,11 @@ def _split_invoice_item_name_spec(body: str) -> tuple[str, str]:
         a, b, c, d = name_parts
         if a and b and (a in b or b.startswith(a) or a[:2] == b[:2]):
             return f"{a} {c}", f"{b} {d}"
+    # 中文品名 + 一个或多个型号续行（如 RFD-120LW/BSDN + 8Y-PA401(1)A）。
+    if len(name_parts) >= 2 and re.fullmatch(r"[\u4e00-\u9fff]{1,20}", name_parts[0]):
+        rest = name_parts[1:]
+        if rest and all(re.search(r"[A-Za-z0-9]", part) for part in rest):
+            return name_parts[0], " ".join(rest)
     # Model code sitting between Chinese name fragments.
     for i, part in enumerate(name_parts):
         if i == 0 or i == len(name_parts) - 1:

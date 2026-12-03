@@ -350,4 +350,34 @@ LQ-1600KIVH针式打印机
     assert "4737.55" not in (result["line_items"][3]["raw"] or "")
 
 
+def test_parse_invoice_text_infers_quantity_when_qty_column_blank():
+    """数量列为空时仍解析明细，并用金额/单价反推数量；换行型号并入规格。"""
+    text = """
+电子发票（增值税专用发票）
+发票号码：26372000005999073376
+开票日期：2026年12月01日
+购 名称：壹采（山东）数字科技有限公司 销 名称：山东倍美齐暖通设备有限公司
+项目名称 规格型号 单 位 数 量 单 价 金 额 税率/征收率 税 额
+*制冷空调设备*空调 KFR-72LW/KS2P 套 3 3362.8318584070794 10088.50 13% 1311.50
+*制冷空调设备*空调 KFR-50GW/G2-1B 套 7 2548.6725663716816 17840.71 13% 2319.29
+*制冷空调设备*空调 RFD-120LW/BSDN 套 25486.725663716814 10973.45 13% 1426.55
+8Y-PA401(1)A
+*制冷空调设备*空调 KFR-72LW/G2-2F 套 1 3185.8407079646017 3185.84 13% 414.16
+合 计 ¥42088.50 ¥5471.50
+价税合计（大写） 肆万柒仟伍佰陆拾圆整 （小写）¥47560.00
+"""
+    result = parse_invoice_text(text)
+    assert result["invoice_no"] == "26372000005999073376"
+    assert result["total_amount"] == 47560.0
+    assert len(result["line_items"]) == 4
+    missing_qty = next(item for item in result["line_items"] if "RFD-120LW" in (item["specification"] or ""))
+    assert missing_qty["product_name"] == "空调"
+    assert "8Y-PA401(1)A" in (missing_qty["specification"] or "")
+    assert missing_qty["amount"] == 10973.45
+    assert missing_qty["quantity"] is not None
+    assert abs(missing_qty["quantity"] * missing_qty["unit_price"] - missing_qty["amount"]) < 0.02
+    assert "line_items_amount_gap" not in result
+    assert round(sum(item["amount"] for item in result["line_items"]), 2) == 42088.5
+
+
 
