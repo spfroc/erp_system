@@ -69,7 +69,8 @@ _LIST_PARSED_ONLY = (
 _OPTIONS_TTL_SEC = 300.0
 # 全表 COUNT(*) 冷启动可达 1s+；Redis 跨 worker 共享，拉长 TTL 抗闲置
 _RAW_COUNT_TTL_SEC = 1800.0
-_FILTERED_COUNT_TTL_SEC = 300.0
+# 筛选 COUNT 冷启动可达十余秒；拉长 TTL 并配合单飞/预热，覆盖闲置后翻页
+_FILTERED_COUNT_TTL_SEC = 1800.0
 _RAW_COUNT_REDIS_KEY = "notice_raw_total_v1"
 _FILTERED_COUNT_REDIS_PREFIX = "notice_filtered_total_v1:"
 _options_cache: dict[str, tuple[float, Any]] = {}
@@ -110,7 +111,7 @@ def _count_unordered(qs) -> int:
 
 
 def _cached_filtered_total(cache_key: str, counter) -> int:
-    """带筛选 COUNT：进程内 + Redis 短缓存。"""
+    """带筛选 COUNT：进程内 + Redis；未命中时单飞计算，避免并发冷 COUNT 打满 worker。"""
     now = time.monotonic()
     hit = _filtered_count_cache.get(cache_key)
     if hit and hit[0] > now:
@@ -120,15 +121,34 @@ def _cached_filtered_total(cache_key: str, counter) -> int:
     if isinstance(shared, int) and shared >= 0:
         _filtered_count_cache[cache_key] = (now + _FILTERED_COUNT_TTL_SEC, shared)
         return shared
-    total = int(counter())
-    cache.set(redis_key, total, int(_FILTERED_COUNT_TTL_SEC))
-    _filtered_count_cache[cache_key] = (now + _FILTERED_COUNT_TTL_SEC, total)
-    if len(_filtered_count_cache) > 64:
-        # 简单淘汰过期项，避免无限涨
-        alive = {k: v for k, v in _filtered_count_cache.items() if v[0] > now}
-        _filtered_count_cache.clear()
-        _filtered_count_cache.update(alive)
-    return total
+
+    def _store(total: int) -> int:
+        total = int(total)
+        cache.set(redis_key, total, int(_FILTERED_COUNT_TTL_SEC))
+        _filtered_count_cache[cache_key] = (time.monotonic() + _FILTERED_COUNT_TTL_SEC, total)
+        if len(_filtered_count_cache) > 64:
+            alive_now = time.monotonic()
+            alive = {k: v for k, v in _filtered_count_cache.items() if v[0] > alive_now}
+            _filtered_count_cache.clear()
+            _filtered_count_cache.update(alive)
+        return total
+
+    lock_key = f"{redis_key}:lock"
+    if cache.add(lock_key, "1", 120):
+        try:
+            shared = cache.get(redis_key)
+            if isinstance(shared, int) and shared >= 0:
+                return _store(shared)
+            return _store(counter())
+        finally:
+            cache.delete(lock_key)
+
+    for _ in range(120):  # 最多等约 12s 同伴结果，仍无则自行计算
+        time.sleep(0.1)
+        shared = cache.get(redis_key)
+        if isinstance(shared, int) and shared >= 0:
+            return _store(shared)
+    return _store(counter())
 
 
 _ORG_SUFFIX_RE = re.compile(
@@ -1015,30 +1035,48 @@ def _raw_ids_for_kinds(
         combined = type_q | mapped_q | parsed_q
         return combined if combined else Q(pk__in=[])
 
-    # 仅对仍未覆盖的类型补 parsed；优先按 scope 物化，避免无日期时全表 iterator
-    parsed_ids: set[int] = set()
-    if parsed_kinds:
-        parsed_qs = NoticeParsed.objects.filter(notice_kind__in=parsed_kinds)
-        if sid_filter:
-            parsed_qs = parsed_qs.filter(site_id=sid_filter)
-        if scope_q is not None:
-            scoped_ids = NoticeRaw.objects.filter(scope_q).values("id")
-            parsed_qs = parsed_qs.filter(notice_raw_id__in=scoped_ids)
-        parsed_ids.update(
-            int(pk) for pk in parsed_qs.values_list("notice_raw_id", flat=True).iterator(chunk_size=5000)
-        )
+    # 有日期/站点等 scope 时用 Exists，避免闲置后物化大 id 列表拖慢首屏 COUNT
+    parsed_q = Q()
+    if parsed_kinds or need_legacy:
+        if scope_q is not None or prefer_exists:
+            if parsed_kinds:
+                parsed_filter = Q(notice_kind__in=parsed_kinds)
+                if sid_filter:
+                    parsed_filter &= Q(site_id=sid_filter)
+                parsed_q |= Q(
+                    Exists(NoticeParsed.objects.filter(notice_raw_id=OuterRef("pk")).filter(parsed_filter))
+                )
+            if need_legacy:
+                legacy_sites = [sid_filter] if sid_filter else list(JD_SITE_IDS)
+                parsed_q |= Q(
+                    Exists(
+                        NoticeParsed.objects.filter(
+                            notice_raw_id=OuterRef("pk"),
+                            site_id__in=legacy_sites,
+                            notice_kind="采购公告",
+                        )
+                    )
+                )
+        else:
+            parsed_ids: set[int] = set()
+            if parsed_kinds:
+                parsed_qs = NoticeParsed.objects.filter(notice_kind__in=parsed_kinds)
+                if sid_filter:
+                    parsed_qs = parsed_qs.filter(site_id=sid_filter)
+                parsed_ids.update(
+                    int(pk)
+                    for pk in parsed_qs.values_list("notice_raw_id", flat=True).iterator(chunk_size=5000)
+                )
+            if need_legacy:
+                legacy_sites = [sid_filter] if sid_filter else list(JD_SITE_IDS)
+                legacy = NoticeParsed.objects.filter(site_id__in=legacy_sites, notice_kind="采购公告")
+                parsed_ids.update(
+                    int(pk)
+                    for pk in legacy.values_list("notice_raw_id", flat=True).iterator(chunk_size=5000)
+                )
+            if parsed_ids:
+                parsed_q = Q(pk__in=list(parsed_ids))
 
-    # 京东历史：竞价写成「采购公告」；若请求已含采购公告则不必再扩
-    if need_legacy:
-        legacy_sites = [sid_filter] if sid_filter else list(JD_SITE_IDS)
-        legacy = NoticeParsed.objects.filter(site_id__in=legacy_sites, notice_kind="采购公告")
-        if scope_q is not None:
-            legacy = legacy.filter(notice_raw_id__in=NoticeRaw.objects.filter(scope_q).values("id"))
-        parsed_ids.update(
-            int(pk) for pk in legacy.values_list("notice_raw_id", flat=True).iterator(chunk_size=5000)
-        )
-
-    parsed_q = Q(pk__in=list(parsed_ids)) if parsed_ids else Q()
     combined = type_q | mapped_q | parsed_q
     return combined if combined else Q(pk__in=[])
 
@@ -1257,6 +1295,24 @@ def _normalize_project_code(code: str | None) -> str:
     return text.strip(" ,，-_")
 
 
+_BAD_PROJECT_CODE_LABEL_RE = re.compile(
+    r"(建议书编号|项目编号|招标编号|采购编号|合同编号|编号)\s*[）)]?\s*[:：]?\s*$"
+)
+
+
+def _is_usable_project_code(code: str | None) -> bool:
+    """过滤解析失败留下的占位文案（如「（建议书编号）：」），避免无关公告被串到同一项目。"""
+    text = (code or "").strip()
+    if not text or len(text) < 4:
+        return False
+    # 真实编号几乎都含字母或数字；纯中文标签/标点不可用
+    if not re.search(r"[0-9A-Za-z]", text):
+        return False
+    if _BAD_PROJECT_CODE_LABEL_RE.search(text) and not re.search(r"[0-9A-Za-z]{4,}", text):
+        return False
+    return True
+
+
 def _auction_no(site_id: str | None, notice_key: str | None) -> str:
     """京东公告键是「项目编号:类型」，项目编号才是同一采购的关联键。"""
     if site_id not in JD_SITE_IDS:
@@ -1270,7 +1326,8 @@ def _auction_no(site_id: str | None, notice_key: str | None) -> str:
 def _project_code_of(parsed: NoticeParsed | None) -> str:
     if not parsed:
         return ""
-    return _normalize_project_code(parsed.project_code)
+    code = _normalize_project_code(parsed.project_code)
+    return code if _is_usable_project_code(code) else ""
 
 
 def _sort_related_items(items: list[dict]) -> list[dict]:
@@ -1331,11 +1388,11 @@ def _project_code_lookup_values(codes: list[str]) -> list[str]:
     values: set[str] = set()
     for code in codes:
         raw = (code or "").strip()
-        if not raw:
+        if not raw or not _is_usable_project_code(_normalize_project_code(raw) or raw):
             continue
         base = _normalize_project_code(raw) or raw
         for text in {raw, base}:
-            if not text:
+            if not text or not _is_usable_project_code(text):
                 continue
             values.add(text)
             for idx in range(1, 31):

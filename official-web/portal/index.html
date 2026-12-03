@@ -2616,6 +2616,42 @@
       }
     }
 
+    function isPortalAuthProbePath(path) {
+      const p = String(path || "").split("?")[0];
+      return (
+        p === "/api/portal/login/" ||
+        p === "/api/portal/login/platform/" ||
+        p === "/api/portal/logout/" ||
+        p.startsWith("/api/portal/wechat/scan-login/") ||
+        p.startsWith("/api/portal/wechat/silent-login")
+      );
+    }
+
+    let handlingSessionExpired = false;
+
+    function handleSessionExpired(detail) {
+      if (handlingSessionExpired) return;
+      handlingSessionExpired = true;
+      try {
+        localStorage.removeItem(TAB_STORAGE_KEY);
+      } catch (_) {}
+      setServiceExpiryDate("");
+      disposeCharts();
+      setMessageBadge(0);
+      const bell = document.getElementById("msg-bell");
+      if (bell) {
+        bell.hidden = true;
+        bell.classList.remove("active");
+      }
+      const url = new URL(location.href);
+      url.search = "";
+      history.replaceState(null, "", url.pathname + "#login");
+      showLogin(detail || "登录已失效，请重新登录。");
+      window.setTimeout(() => {
+        handlingSessionExpired = false;
+      }, 1000);
+    }
+
     async function api(path, options) {
       const response = await fetch(path, {
         credentials: "include",
@@ -2623,6 +2659,12 @@
         ...options,
       });
       const body = await response.json().catch(() => ({}));
+      if (response.status === 401 && !isPortalAuthProbePath(path)) {
+        handleSessionExpired(body.detail || "请先登录客户控制台。");
+        const err = new Error(body.detail || "请先登录客户控制台。");
+        err.code = "unauthorized";
+        throw err;
+      }
       if (!response.ok) throw new Error(body.detail || "请求失败");
       return body;
     }
@@ -2785,11 +2827,15 @@
       }
     }
 
-    function showLogin() {
+    function showLogin(message) {
       me = null;
       bootView.hidden = true;
       appView.hidden = true;
       loginView.hidden = false;
+      const loginError = document.getElementById("login-error");
+      if (loginError) loginError.textContent = message || "";
+      const platformError = document.getElementById("platform-login-error");
+      if (platformError && message) platformError.textContent = "";
       const preferWechat = isWeChatBrowser() || readWechatBindStatus();
       setLoginTab(preferWechat ? "wechat" : "password");
     }
@@ -2931,6 +2977,7 @@
         else if (id === "analyticsMore") renderPlaceholder(panel, "数据分析相关", "更多分析能力规划中，具体能力后续确定。");
         else renderAccount(panel);
       } catch (error) {
+        if (error && error.code === "unauthorized") return;
         panel.innerHTML = '<p class="error"></p>';
         panel.querySelector(".error").textContent = error.message;
       }

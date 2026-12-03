@@ -15,6 +15,7 @@ from .notice_site_config import site_label as mapped_site_label
 from .notice_views import (
     SITE_LABELS,
     _auction_no,
+    _is_usable_project_code,
     _normalize_project_code,
     _plain_text,
     _project_code_lookup_values,
@@ -32,7 +33,7 @@ def resolve_watch_project(raw: NoticeRaw, parsed: NoticeParsed | None) -> dict[s
     buyer_name = _plain_text(parsed.buyer_name if parsed else None) or ""
     region_name = _resolve_region(raw, parsed) or ""
     auction = _auction_no(raw.site_id, raw.notice_key)
-    if auction:
+    if auction and _is_usable_project_code(auction):
         return {
             "siteId": raw.site_id or "",
             "projectKey": f"auction:{auction}",
@@ -44,10 +45,11 @@ def resolve_watch_project(raw: NoticeRaw, parsed: NoticeParsed | None) -> dict[s
     code = _project_code_of(parsed)
     if code:
         raw_code = (parsed.project_code or "").strip() if parsed else ""
+        display_code = raw_code if _is_usable_project_code(raw_code) else code
         return {
             "siteId": raw.site_id or "",
             "projectKey": f"code:{code}",
-            "projectCode": raw_code or code,
+            "projectCode": display_code,
             "projectName": project_name,
             "buyerName": buyer_name,
             "regionName": region_name,
@@ -67,14 +69,36 @@ def watch_project_key_of_item(item: dict[str, Any]) -> str:
     site_id = str(item.get("siteId") or "").strip()
     notice_key = str(item.get("noticeKey") or "").strip()
     auction = _auction_no(site_id, notice_key)
-    if auction:
+    if auction and _is_usable_project_code(auction):
         return f"auction:{auction}"
     code = str(item.get("projectCode") or "").strip()
     if code:
         normalized = _normalize_project_code(code) or code
-        return f"code:{normalized}"
+        if _is_usable_project_code(normalized):
+            return f"code:{normalized}"
     notice_id = int(item.get("id") or 0)
     return f"notice:{notice_id}" if notice_id else ""
+
+
+def _heal_bad_code_watch(row: PortalProjectWatch) -> PortalProjectWatch:
+    """历史脏数据：project_key=code:（建议书编号）： 等，降级为单条公告关注。"""
+    key = row.project_key or ""
+    if not key.startswith("code:"):
+        return row
+    code = key[len("code:") :]
+    if _is_usable_project_code(code):
+        return row
+    seed_id = int(row.seed_notice_raw_id or 0)
+    if seed_id <= 0:
+        return row
+    row.project_key = f"notice:{seed_id}"
+    row.project_code = ""
+    try:
+        row.save(update_fields=["project_key", "project_code", "updated_at"])
+    except Exception:
+        # 唯一键冲突时仅本次按 seed 取数，不阻断时间线
+        pass
+    return row
 
 
 def account_watch_key_set(account_id: str) -> set[tuple[str, str]]:
@@ -125,16 +149,27 @@ def _load_raws_for_watch(row: PortalProjectWatch) -> list[NoticeRaw]:
     key = row.project_key or ""
     if key.startswith("auction:"):
         auction = key[len("auction:") :]
-        if not auction:
+        if not auction or not _is_usable_project_code(auction):
+            if row.seed_notice_raw_id:
+                raw = NoticeRaw.objects.filter(id=row.seed_notice_raw_id).first()
+                return [raw] if raw else []
             return []
         return list(
             NoticeRaw.objects.filter(site_id=site_id, notice_key__startswith=f"{auction}:").order_by("id")[:120]
         )
     if key.startswith("code:"):
         code = key[len("code:") :]
-        if not code:
+        if not code or not _is_usable_project_code(code):
+            if row.seed_notice_raw_id:
+                raw = NoticeRaw.objects.filter(id=row.seed_notice_raw_id).first()
+                return [raw] if raw else []
             return []
         lookup = _project_code_lookup_values([code])
+        if not lookup:
+            if row.seed_notice_raw_id:
+                raw = NoticeRaw.objects.filter(id=row.seed_notice_raw_id).first()
+                return [raw] if raw else []
+            return []
         raw_ids = list(
             NoticeParsed.objects.filter(site_id=site_id, project_code__in=lookup).values_list(
                 "notice_raw_id", flat=True
@@ -161,6 +196,7 @@ def _load_raws_for_watch(row: PortalProjectWatch) -> list[NoticeRaw]:
 
 
 def load_watch_timeline(row: PortalProjectWatch) -> list[dict[str, Any]]:
+    row = _heal_bad_code_watch(row)
     raws = _load_raws_for_watch(row)
     if not raws:
         return []

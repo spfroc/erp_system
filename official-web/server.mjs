@@ -59,7 +59,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 5180);
 const BACKEND_URL = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const DEFAULT_SITE_KEY = process.env.DEFAULT_SITE_KEY || "qlyc";
-const PROXY_TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS || 15000);
+// 公告列表闲置冷 COUNT 偶发超过 15s；默认放宽到 60s，仍可用环境变量覆盖
+const PROXY_TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS || 60000);
 
 const HOST_TO_SITE = {
   "www.qlyc.co": "qlyc",

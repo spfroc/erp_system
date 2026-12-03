@@ -201,10 +201,10 @@ CELERY_BEAT_SCHEDULE = {
         # 每分钟检查账号自定义推送时刻（最多 5 个；1 小时内最多 3 个）
         "schedule": crontab(minute="*"),
     },
-    # 预热门户公告首屏 / 近30天统计，避免闲置后首屏冷查 5～10s
+    # 预热门户/官网大厅页缓存与 COUNT，避免闲置后翻页冷查
     "warm-portal-hot-paths": {
         "task": "apps.data_store.portal_warm_tasks.warm_portal_hot_paths",
-        "schedule": 300.0,
+        "schedule": 120.0,
     },
 }
 

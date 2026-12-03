@@ -1294,18 +1294,16 @@ def _public_crawled_notice_item(item: dict) -> dict:
     }
 
 
-PUBLIC_CRAWLED_CACHE_SECONDS = 90
+PUBLIC_CRAWLED_CACHE_SECONDS = 90  # 重筛选短缓存；大厅轻量查询走 SWR
+PUBLIC_CRAWLED_HARD_SECONDS = 3600
+PUBLIC_CRAWLED_SOFT_SECONDS = 300
+# 与官网 shared/js/public-notices.js 商机大厅默认一致
+PUBLIC_OPPORTUNITY_NOTICE_KINDS = "采购公告,竞价公告,询比公告,更正公告,单一来源公示,竞价项目"
 
 
 @require_http_methods(["GET"])
 def public_crawled_notices(request):
     """匿名只读：爬虫公告列表，供官网首页田字格与壹采寻源。"""
-    query = request.META.get("QUERY_STRING") or ""
-    cache_key = "public_crawled_notices:" + hashlib.md5(query.encode("utf-8")).hexdigest()
-    cached = cache.get(cache_key)
-    if isinstance(cached, dict):
-        return JsonResponse(cached)
-
     try:
         page = max(int(request.GET.get("page") or 1), 1)
     except (TypeError, ValueError):
@@ -1325,30 +1323,117 @@ def public_crawled_notices(request):
         request.GET.get("publishDateFrom") or request.GET.get("publish_date_from") or ""
     )
     publish_date_to = (request.GET.get("publishDateTo") or request.GET.get("publish_date_to") or "").strip()
-    try:
+    search = (request.GET.get("search") or "").strip()
+    buyer_name = (request.GET.get("buyerName") or "").strip()
+    project_code = (request.GET.get("projectCode") or "").strip()
+    project_name = (request.GET.get("projectName") or "").strip()
+    region_name = (request.GET.get("regionName") or request.GET.get("region") or "").strip()
+    progress = (request.GET.get("progress") or "").strip()
+    budget_min = (request.GET.get("budgetMin") or request.GET.get("budget_min") or "").strip()
+    budget_max = (request.GET.get("budgetMax") or request.GET.get("budget_max") or "").strip()
+    procurement_mode = (request.GET.get("procurementMode") or request.GET.get("procurement_mode") or "").strip()
+    sort = (request.GET.get("sort") or request.GET.get("orderBy") or "").strip()
+    exclude_notice_kinds = (
+        request.GET.get("excludeNoticeKinds") or request.GET.get("exclude_notice_kinds") or ""
+    ).strip()
+
+    hall_light = not any(
+        [
+            search,
+            site_id,
+            buyer_name,
+            project_code,
+            project_name,
+            region_name,
+            budget_min,
+            budget_max,
+            procurement_mode,
+            sort,
+            exclude_notice_kinds,
+        ]
+    )
+
+    def _build_body() -> dict:
         payload = query_crawled_notices(
             page=page,
             page_size=page_size,
-            search=(request.GET.get("search") or "").strip(),
+            search=search,
             site_id=site_id,
             notice_kind=notice_kind,
             notice_kinds=notice_kinds,
             site_ids=None,
             publish_date_from=publish_date_from,
             publish_date_to=publish_date_to,
-            buyer_name=(request.GET.get("buyerName") or "").strip(),
-            project_code=(request.GET.get("projectCode") or "").strip(),
-            project_name=(request.GET.get("projectName") or "").strip(),
-            region_name=(request.GET.get("regionName") or request.GET.get("region") or "").strip(),
-            progress=(request.GET.get("progress") or "").strip(),
-            budget_min=(request.GET.get("budgetMin") or request.GET.get("budget_min") or "").strip(),
-            budget_max=(request.GET.get("budgetMax") or request.GET.get("budget_max") or "").strip(),
-            procurement_mode=(request.GET.get("procurementMode") or request.GET.get("procurement_mode") or "").strip(),
-            sort=(request.GET.get("sort") or request.GET.get("orderBy") or "").strip(),
-            exclude_notice_kinds=(
-                request.GET.get("excludeNoticeKinds") or request.GET.get("exclude_notice_kinds") or ""
-            ).strip(),
+            buyer_name=buyer_name,
+            project_code=project_code,
+            project_name=project_name,
+            region_name=region_name,
+            progress=progress,
+            budget_min=budget_min,
+            budget_max=budget_max,
+            procurement_mode=procurement_mode,
+            sort=sort,
+            exclude_notice_kinds=exclude_notice_kinds,
         )
+        return {
+            "items": [_public_crawled_notice_item(item) for item in payload.get("items") or []],
+            "total": payload.get("total") or 0,
+            "page": payload.get("page") or page,
+            "page_size": payload.get("page_size") or page_size,
+            "publishDateFrom": publish_date_from,
+            "sites": site_options(None),
+            "noticeKinds": PORTAL_NOTICE_KINDS + ["意向公开", "结果公告", "成交结果公告"],
+        }
+
+    try:
+        if hall_light:
+            cache_raw = "|".join(
+                [
+                    str(page),
+                    str(page_size),
+                    publish_date_from,
+                    publish_date_to,
+                    notice_kind,
+                    notice_kinds,
+                    progress,
+                ]
+            )
+            cache_key = "public_crawled_notices_swr_v1:" + hashlib.md5(cache_raw.encode("utf-8")).hexdigest()
+            body = _portal_swr_get_or_build(
+                cache_key,
+                hard_seconds=PUBLIC_CRAWLED_HARD_SECONDS,
+                soft_seconds=PUBLIC_CRAWLED_SOFT_SECONDS,
+                builder=_build_body,
+            )
+        else:
+            cache_raw = "|".join(
+                [
+                    str(page),
+                    str(page_size),
+                    publish_date_from,
+                    publish_date_to,
+                    site_id,
+                    notice_kind,
+                    notice_kinds,
+                    exclude_notice_kinds,
+                    search,
+                    buyer_name,
+                    project_code,
+                    project_name,
+                    region_name,
+                    progress,
+                    budget_min,
+                    budget_max,
+                    procurement_mode,
+                    sort,
+                ]
+            )
+            cache_key = "public_crawled_notices_v2:" + hashlib.md5(cache_raw.encode("utf-8")).hexdigest()
+            cached = cache.get(cache_key)
+            if isinstance(cached, dict) and "items" in cached:
+                return JsonResponse(cached)
+            body = _build_body()
+            cache.set(cache_key, body, PUBLIC_CRAWLED_CACHE_SECONDS)
     except (ProgrammingError, OperationalError):
         return JsonResponse(
             {
@@ -1361,22 +1446,13 @@ def public_crawled_notices(request):
             },
             status=503,
         )
-    body = {
-        "items": [_public_crawled_notice_item(item) for item in payload.get("items") or []],
-        "total": payload.get("total") or 0,
-        "page": payload.get("page") or page,
-        "page_size": payload.get("page_size") or page_size,
-        "publishDateFrom": publish_date_from,
-        "sites": site_options(None),
-        "noticeKinds": PORTAL_NOTICE_KINDS + ["意向公开", "结果公告", "成交结果公告"],
-    }
-    cache.set(cache_key, body, PUBLIC_CRAWLED_CACHE_SECONDS)
     return JsonResponse(body)
 
 
-# 默认首屏：硬 TTL 保底；软 TTL 过期后先返回旧值再后台刷新（抗长时间闲置后首屏）
-PORTAL_NOTICES_DEFAULT_CACHE_SECONDS = 1800
-PORTAL_NOTICES_SOFT_SECONDS = 120
+# 默认首屏：硬 TTL 保底；软 TTL 过期后先返回旧值再后台刷新（抗长时间闲置后首屏/末页）
+PORTAL_NOTICES_DEFAULT_CACHE_SECONDS = 3600
+PORTAL_NOTICES_SOFT_SECONDS = 300
+PORTAL_HALL_KINDS = "采购公告,竞价公告,询比公告,更正公告,单一来源公示,竞价项目"
 
 
 def _portal_swr_unpack(raw: Any, *, soft_seconds: int) -> tuple[dict | None, bool]:
@@ -1395,13 +1471,43 @@ def _portal_swr_pack(data: dict) -> dict:
     return {"ts": time.time(), "data": data}
 
 
+def portal_hall_swr_cache_key(
+    *,
+    scope_part: str,
+    has_analytics: bool,
+    page: int,
+    page_size: int,
+    publish_date_from: str,
+    publish_date_to: str,
+    notice_kind: str,
+    notice_kinds: str,
+    exclude_notice_kinds: str,
+    progress: str,
+) -> str:
+    cache_raw = "|".join(
+        [
+            scope_part,
+            "1" if has_analytics else "0",
+            str(page),
+            str(page_size),
+            publish_date_from or "",
+            publish_date_to or "",
+            notice_kind or "",
+            notice_kinds or "",
+            exclude_notice_kinds or "",
+            progress or "",
+        ]
+    )
+    return "portal_notices_hall_v1:" + hashlib.md5(cache_raw.encode("utf-8")).hexdigest()
+
+
 def _portal_swr_get_or_build(
     cache_key: str,
     *,
     hard_seconds: int,
     soft_seconds: int,
     builder: Callable[[], dict],
-    lock_ttl: int = 120,
+    lock_ttl: int = 180,
 ) -> dict:
     """硬缓存未命中同步计算；软过期则立刻返回旧值并单飞后台重建。"""
     packed = cache.get(cache_key)
@@ -1435,7 +1541,8 @@ def _portal_swr_get_or_build(
         finally:
             cache.delete(lock_key)
 
-    for _ in range(80):
+    # 同伴重建中：多等一会儿，避免自己再开一轮慢 COUNT
+    for _ in range(200):
         time.sleep(0.1)
         packed = cache.get(cache_key)
         data, _ = _portal_swr_unpack(packed, soft_seconds=soft_seconds)
@@ -1495,56 +1602,73 @@ def portal_notices(request):
 
     deal_kinds = set(PORTAL_DEAL_NOTICE_KINDS)
     deal_blocked = False
+    all_kinds = PORTAL_NOTICE_KINDS + ["意向公开", "结果公告", "成交结果公告"]
+    visible_kinds = [kind for kind in all_kinds if has_analytics or kind not in deal_kinds]
     if not has_analytics:
-        # 无数据分析权益时强制排除成交类；与前端传入的 exclude 合并去重
-        blocked = [part.strip() for part in exclude_notice_kinds.split(",") if part.strip()]
-        for kind in PORTAL_DEAL_NOTICE_KINDS:
-            if kind not in blocked:
-                blocked.append(kind)
-        exclude_notice_kinds = ",".join(blocked)
+        # 无数据分析权益：只用正向类型，禁止再叠 exclude（前端商机大厅已传 noticeKinds，
+        # 再 NOT IN 成交类会让闲置后首屏 COUNT 冲到代理超时）
         if notice_kind in deal_kinds:
             notice_kind = ""
             deal_blocked = True
         if notice_kinds:
-            kept = [part.strip() for part in notice_kinds.split(",") if part.strip() and part.strip() not in deal_kinds]
-            if len(kept) != len([part for part in notice_kinds.split(",") if part.strip()]):
+            raw_parts = [part.strip() for part in notice_kinds.split(",") if part.strip()]
+            kept = [part for part in raw_parts if part not in deal_kinds]
+            if len(kept) != len(raw_parts):
                 deal_blocked = True
             notice_kinds = ",".join(kept)
+        if not notice_kinds and not notice_kind:
+            notice_kinds = ",".join(visible_kinds)
+        exclude_notice_kinds = ""
 
-    all_kinds = PORTAL_NOTICE_KINDS + ["意向公开", "结果公告", "成交结果公告"]
-    visible_kinds = [kind for kind in all_kinds if has_analytics or kind not in deal_kinds]
+    hall_light = not any(
+        [
+            search,
+            site_id,
+            buyer_name,
+            project_code,
+            project_name,
+            supplier_name,
+            goods_name,
+            region_name,
+            procurement_mode,
+            budget_min,
+            budget_max,
+            start_date_from,
+            start_date_to,
+            end_date_from,
+            end_date_to,
+            sort,
+        ]
+    )
 
     def _build_notice_payload() -> dict:
-        try:
-            body = query_crawled_notices(
-                page=page,
-                page_size=page_size,
-                search=search,
-                site_id=site_id,
-                notice_kind=notice_kind,
-                notice_kinds=notice_kinds,
-                site_ids=scope,
-                publish_date_from=publish_date_from,
-                publish_date_to=publish_date_to,
-                start_date_from=start_date_from,
-                start_date_to=start_date_to,
-                end_date_from=end_date_from,
-                end_date_to=end_date_to,
-                buyer_name=buyer_name,
-                project_code=project_code,
-                project_name=project_name,
-                supplier_name=supplier_name,
-                goods_name=goods_name,
-                region_name=region_name,
-                progress=progress,
-                budget_min=budget_min,
-                budget_max=budget_max,
-                procurement_mode=procurement_mode,
-                sort=sort,
-                exclude_notice_kinds=exclude_notice_kinds,
-            )
-        except (ProgrammingError, OperationalError) as exc:
-            raise exc
+        body = query_crawled_notices(
+            page=page,
+            page_size=page_size,
+            search=search,
+            site_id=site_id,
+            notice_kind=notice_kind,
+            notice_kinds=notice_kinds,
+            site_ids=scope,
+            publish_date_from=publish_date_from,
+            publish_date_to=publish_date_to,
+            start_date_from=start_date_from,
+            start_date_to=start_date_to,
+            end_date_from=end_date_from,
+            end_date_to=end_date_to,
+            buyer_name=buyer_name,
+            project_code=project_code,
+            project_name=project_name,
+            supplier_name=supplier_name,
+            goods_name=goods_name,
+            region_name=region_name,
+            progress=progress,
+            budget_min=budget_min,
+            budget_max=budget_max,
+            procurement_mode=procurement_mode,
+            sort=sort,
+            exclude_notice_kinds=exclude_notice_kinds,
+        )
         body["sites"] = site_options(scope)
         body["noticeKinds"] = visible_kinds
         body["publishDateFrom"] = publish_date_from
@@ -1563,7 +1687,33 @@ def portal_notices(request):
         return body
 
     try:
-        payload = _build_notice_payload()
+        if hall_light:
+            scope_part = "all" if scope is None else ",".join(sorted(scope or []))
+            cache_key = portal_hall_swr_cache_key(
+                scope_part=scope_part,
+                has_analytics=has_analytics,
+                page=page,
+                page_size=page_size,
+                publish_date_from=publish_date_from,
+                publish_date_to=publish_date_to,
+                notice_kind=notice_kind,
+                notice_kinds=notice_kinds,
+                exclude_notice_kinds=exclude_notice_kinds,
+                progress=progress,
+            )
+            payload = _portal_swr_get_or_build(
+                cache_key,
+                hard_seconds=PORTAL_NOTICES_DEFAULT_CACHE_SECONDS,
+                soft_seconds=PORTAL_NOTICES_SOFT_SECONDS,
+                builder=_build_notice_payload,
+            )
+            # 避免原地改缓存对象；关注标记按账号叠加
+            payload = {
+                **payload,
+                "items": [dict(item) for item in (payload.get("items") or [])],
+            }
+        else:
+            payload = _build_notice_payload()
     except (ProgrammingError, OperationalError):
         # 勿吞成空列表：前端会当成「无数据」，掩盖缺列/索引等真实故障
         return JsonResponse(
