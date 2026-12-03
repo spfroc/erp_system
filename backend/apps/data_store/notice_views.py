@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
@@ -69,8 +70,10 @@ _LIST_PARSED_ONLY = (
 _OPTIONS_TTL_SEC = 300.0
 # 全表 COUNT(*) 冷启动可达 1s+；Redis 跨 worker 共享，拉长 TTL 抗闲置
 _RAW_COUNT_TTL_SEC = 1800.0
-# 筛选 COUNT 冷启动可达十余秒；拉长 TTL 并配合单飞/预热，覆盖闲置后翻页
-_FILTERED_COUNT_TTL_SEC = 1800.0
+# 筛选 COUNT：软过期可先返回旧值。硬 TTL 拉长，降低 Redis LRU 挤掉后官网再冷 COUNT 到十余秒的概率
+_FILTERED_COUNT_HARD_SEC = 86400.0
+_FILTERED_COUNT_SOFT_SEC = 1800.0
+_FILTERED_COUNT_TTL_SEC = _FILTERED_COUNT_HARD_SEC  # 进程内缓存与硬 TTL 对齐
 _RAW_COUNT_REDIS_KEY = "notice_raw_total_v1"
 _FILTERED_COUNT_REDIS_PREFIX = "notice_filtered_total_v1:"
 _options_cache: dict[str, tuple[float, Any]] = {}
@@ -110,21 +113,45 @@ def _count_unordered(qs) -> int:
     return int(qs.order_by().count())
 
 
+def _unpack_filtered_total(raw: Any) -> tuple[int | None, bool]:
+    """返回 (total, is_stale)。兼容旧版直接存 int（视为未过软 TTL）。"""
+    if isinstance(raw, int) and raw >= 0:
+        return raw, False
+    if isinstance(raw, dict) and "total" in raw:
+        try:
+            total = int(raw.get("total"))
+        except (TypeError, ValueError):
+            return None, False
+        if total < 0:
+            return None, False
+        age = time.time() - float(raw.get("ts") or 0)
+        return total, age > _FILTERED_COUNT_SOFT_SEC
+    return None, False
+
+
+def _pack_filtered_total(total: int) -> dict:
+    return {"ts": time.time(), "total": int(total)}
+
+
 def _cached_filtered_total(cache_key: str, counter) -> int:
-    """带筛选 COUNT：进程内 + Redis；未命中时单飞计算，避免并发冷 COUNT 打满 worker。"""
+    """带筛选 COUNT：进程内 + Redis SWR；软过期先返回旧值，硬未命中短等后直查。
+
+    对齐管理后台体验：避免 Portal 中段翻页在 COUNT 单飞锁上干等十余秒。
+    """
     now = time.monotonic()
     hit = _filtered_count_cache.get(cache_key)
     if hit and hit[0] > now:
         return hit[1]
     redis_key = f"{_FILTERED_COUNT_REDIS_PREFIX}{cache_key}"
-    shared = cache.get(redis_key)
-    if isinstance(shared, int) and shared >= 0:
-        _filtered_count_cache[cache_key] = (now + _FILTERED_COUNT_TTL_SEC, shared)
-        return shared
+    packed = cache.get(redis_key)
+    # 旧版 int 升级为带时间戳结构，后续才能走软过期续命
+    if isinstance(packed, int) and packed >= 0:
+        cache.set(redis_key, _pack_filtered_total(packed), int(_FILTERED_COUNT_HARD_SEC))
+        packed = _pack_filtered_total(packed)
+    shared, stale = _unpack_filtered_total(packed)
 
-    def _store(total: int) -> int:
+    def _remember(total: int) -> int:
         total = int(total)
-        cache.set(redis_key, total, int(_FILTERED_COUNT_TTL_SEC))
         _filtered_count_cache[cache_key] = (time.monotonic() + _FILTERED_COUNT_TTL_SEC, total)
         if len(_filtered_count_cache) > 64:
             alive_now = time.monotonic()
@@ -133,21 +160,47 @@ def _cached_filtered_total(cache_key: str, counter) -> int:
             _filtered_count_cache.update(alive)
         return total
 
+    def _store(total: int) -> int:
+        total = int(total)
+        cache.set(redis_key, _pack_filtered_total(total), int(_FILTERED_COUNT_HARD_SEC))
+        return _remember(total)
+
     lock_key = f"{redis_key}:lock"
+
+    if shared is not None and not stale:
+        return _remember(shared)
+
+    if shared is not None and stale:
+        if cache.add(lock_key, "1", 120):
+
+            def _refresh() -> None:
+                try:
+                    _store(counter())
+                except Exception:
+                    pass
+                finally:
+                    cache.delete(lock_key)
+
+            threading.Thread(target=_refresh, daemon=True).start()
+        return _remember(shared)
+
+    # 硬未命中：单飞；同伴重建中最多等约 1s，超时自行直查
     if cache.add(lock_key, "1", 120):
         try:
-            shared = cache.get(redis_key)
-            if isinstance(shared, int) and shared >= 0:
+            packed = cache.get(redis_key)
+            shared, _ = _unpack_filtered_total(packed)
+            if shared is not None:
                 return _store(shared)
             return _store(counter())
         finally:
             cache.delete(lock_key)
 
-    for _ in range(120):  # 最多等约 12s 同伴结果，仍无则自行计算
+    for _ in range(10):
         time.sleep(0.1)
-        shared = cache.get(redis_key)
-        if isinstance(shared, int) and shared >= 0:
-            return _store(shared)
+        packed = cache.get(redis_key)
+        shared, _ = _unpack_filtered_total(packed)
+        if shared is not None:
+            return _remember(shared)
     return _store(counter())
 
 
@@ -2066,7 +2119,10 @@ def _page_ids_by_parsed_time(
 
 
 def _fetch_publish_sorted_page(qs, *, page: int, page_size: int, total: int, sort: str = ""):
-    """默认发布时间排序分页；靠近末页时反向 OFFSET，避免点「末页」扫几十万行。"""
+    """默认发布时间排序分页；靠近末页时反向 OFFSET，避免点「末页」扫几十万行。
+
+    先只取 id 再回表，减轻中段深 OFFSET 拖宽行的成本（Portal/官网/后台共用）。
+    """
     page, start, count = _notice_page_window(page, page_size, total)
     if count <= 0:
         return page, []
@@ -2076,14 +2132,21 @@ def _fetch_publish_sorted_page(qs, *, page: int, page_size: int, total: int, sor
     if use_reverse:
         rev_start = total - start - count
         if descending:
-            rev_qs = qs.order_by(F("publish_time").asc(nulls_first=True), "id")
+            id_qs = qs.order_by(F("publish_time").asc(nulls_first=True), "id")
         else:
-            rev_qs = qs.order_by(F("publish_time").desc(nulls_last=True), "-id")
-        rows = list(rev_qs[rev_start : rev_start + count])
-        rows.reverse()
-        return page, rows
-    ordered = _apply_notice_sort(qs, sort)
-    return page, list(ordered[start : start + count])
+            id_qs = qs.order_by(F("publish_time").desc(nulls_last=True), "-id")
+        ids = list(id_qs.values_list("id", flat=True)[rev_start : rev_start + count])
+        ids.reverse()
+    else:
+        ordered = _apply_notice_sort(qs, sort)
+        ids = list(ordered.values_list("id", flat=True)[start : start + count])
+    if not ids:
+        return page, []
+    fetched = {
+        row.id: row
+        for row in NoticeRaw.objects.filter(id__in=ids).only(*_LIST_RAW_ONLY)
+    }
+    return page, [fetched[i] for i in ids if i in fetched]
 
 
 def _apply_notice_sort(qs, sort: str):

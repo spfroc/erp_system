@@ -1295,10 +1295,20 @@ def _public_crawled_notice_item(item: dict) -> dict:
 
 
 PUBLIC_CRAWLED_CACHE_SECONDS = 90  # 重筛选短缓存；大厅轻量查询走 SWR
-PUBLIC_CRAWLED_HARD_SECONDS = 3600
-PUBLIC_CRAWLED_SOFT_SECONDS = 300
-# 与官网 shared/js/public-notices.js 商机大厅默认一致
+# 官网闲置 30 分钟后再开：软 TTL 内先回旧页；硬 TTL 覆盖半小时以上
+PUBLIC_CRAWLED_HARD_SECONDS = 7200
+PUBLIC_CRAWLED_SOFT_SECONDS = 1800
+# 与官网 shared/js/public-notices.js / 管理后台 Notices 大厅页签一致
 PUBLIC_OPPORTUNITY_NOTICE_KINDS = "采购公告,竞价公告,询比公告,更正公告,单一来源公示,竞价项目"
+PUBLIC_RESULT_NOTICE_KINDS = "成交公告,成交结果公告,结果公告,失败公告,终止公告,废标公告"
+PUBLIC_INTENT_NOTICE_KINDS = "意向公开"
+# 官网首页田字格（siteId + 进度），与 home-notice-quad.js 对齐
+PUBLIC_HOME_QUAD_SPECS = (
+    {"site_id": "jd-quan-yicai", "progress": "ongoing", "page_size": 8},
+    {"site_id": "jd-qing-huicai", "progress": "ongoing,upcoming", "page_size": 8},
+    {"site_id": "sd-ccgp", "progress": "ongoing", "page_size": 8},
+    {"site_id": "sd-ggzyjyzx", "progress": "ongoing", "page_size": 8},
+)
 
 
 @require_http_methods(["GET"])
@@ -1337,10 +1347,10 @@ def public_crawled_notices(request):
         request.GET.get("excludeNoticeKinds") or request.GET.get("exclude_notice_kinds") or ""
     ).strip()
 
+    # 与管理后台一致：无关键词/金额等重筛时走直查 + COUNT 缓存；SWR 只做加速、不长时间堵请求
     hall_light = not any(
         [
             search,
-            site_id,
             buyer_name,
             project_code,
             project_name,
@@ -1387,18 +1397,21 @@ def public_crawled_notices(request):
 
     try:
         if hall_light:
-            cache_raw = "|".join(
-                [
-                    str(page),
-                    str(page_size),
-                    publish_date_from,
-                    publish_date_to,
-                    notice_kind,
-                    notice_kinds,
-                    progress,
-                ]
-            )
-            cache_key = "public_crawled_notices_swr_v1:" + hashlib.md5(cache_raw.encode("utf-8")).hexdigest()
+            cache_parts = [
+                str(page),
+                str(page_size),
+                publish_date_from,
+                publish_date_to,
+                notice_kind,
+                notice_kinds,
+                progress,
+            ]
+            # 无 siteId 时保持旧键，兼容已有预热；田字格等带站点查询追加后缀
+            if site_id:
+                cache_parts.append(f"site:{site_id}")
+            cache_key = "public_crawled_notices_swr_v1:" + hashlib.md5(
+                "|".join(cache_parts).encode("utf-8")
+            ).hexdigest()
             body = _portal_swr_get_or_build(
                 cache_key,
                 hard_seconds=PUBLIC_CRAWLED_HARD_SECONDS,
@@ -1449,9 +1462,9 @@ def public_crawled_notices(request):
     return JsonResponse(body)
 
 
-# 默认首屏：硬 TTL 保底；软 TTL 过期后先返回旧值再后台刷新（抗长时间闲置后首屏/末页）
-PORTAL_NOTICES_DEFAULT_CACHE_SECONDS = 3600
-PORTAL_NOTICES_SOFT_SECONDS = 300
+# 默认首屏：硬 TTL 保底；软 TTL 覆盖半小时闲置，过期后先回旧值再后台刷新
+PORTAL_NOTICES_DEFAULT_CACHE_SECONDS = 7200
+PORTAL_NOTICES_SOFT_SECONDS = 1800
 PORTAL_HALL_KINDS = "采购公告,竞价公告,询比公告,更正公告,单一来源公示,竞价项目"
 
 
@@ -1483,22 +1496,23 @@ def portal_hall_swr_cache_key(
     notice_kinds: str,
     exclude_notice_kinds: str,
     progress: str,
+    site_id: str = "",
 ) -> str:
-    cache_raw = "|".join(
-        [
-            scope_part,
-            "1" if has_analytics else "0",
-            str(page),
-            str(page_size),
-            publish_date_from or "",
-            publish_date_to or "",
-            notice_kind or "",
-            notice_kinds or "",
-            exclude_notice_kinds or "",
-            progress or "",
-        ]
-    )
-    return "portal_notices_hall_v1:" + hashlib.md5(cache_raw.encode("utf-8")).hexdigest()
+    cache_parts = [
+        scope_part,
+        "1" if has_analytics else "0",
+        str(page),
+        str(page_size),
+        publish_date_from or "",
+        publish_date_to or "",
+        notice_kind or "",
+        notice_kinds or "",
+        exclude_notice_kinds or "",
+        progress or "",
+    ]
+    if site_id:
+        cache_parts.append(f"site:{site_id}")
+    return "portal_notices_hall_v1:" + hashlib.md5("|".join(cache_parts).encode("utf-8")).hexdigest()
 
 
 def _portal_swr_get_or_build(
@@ -1509,7 +1523,10 @@ def _portal_swr_get_or_build(
     builder: Callable[[], dict],
     lock_ttl: int = 180,
 ) -> dict:
-    """硬缓存未命中同步计算；软过期则立刻返回旧值并单飞后台重建。"""
+    """硬缓存未命中同步计算；软过期则立刻返回旧值并单飞后台重建。
+
+    对齐管理后台：同伴重建时最多短暂等待，超时后自行直查，避免闲置后卡 20s。
+    """
     packed = cache.get(cache_key)
     data, stale = _portal_swr_unpack(packed, soft_seconds=soft_seconds)
     if data is not None and not stale:
@@ -1541,8 +1558,8 @@ def _portal_swr_get_or_build(
         finally:
             cache.delete(lock_key)
 
-    # 同伴重建中：多等一会儿，避免自己再开一轮慢 COUNT
-    for _ in range(200):
+    # 同伴重建中：最多等约 1s（管理后台不会空等）；仍无则自行直查
+    for _ in range(10):
         time.sleep(0.1)
         packed = cache.get(cache_key)
         data, _ = _portal_swr_unpack(packed, soft_seconds=soft_seconds)
@@ -1620,10 +1637,10 @@ def portal_notices(request):
             notice_kinds = ",".join(visible_kinds)
         exclude_notice_kinds = ""
 
+    # 与管理后台一致：站点筛选仍算轻量（走 COUNT 缓存）；关键词/金额等才绕过 SWR
     hall_light = not any(
         [
             search,
-            site_id,
             buyer_name,
             project_code,
             project_name,
@@ -1700,6 +1717,7 @@ def portal_notices(request):
                 notice_kinds=notice_kinds,
                 exclude_notice_kinds=exclude_notice_kinds,
                 progress=progress,
+                site_id=site_id,
             )
             payload = _portal_swr_get_or_build(
                 cache_key,
