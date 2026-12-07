@@ -1059,39 +1059,40 @@ def _raw_ids_for_kinds(
 
     # 仅对 notice_type / 映射都未覆盖的类型才回落 parsed（否则会全表扫解析表导致大厅超时）
     parsed_kinds = [kind for kind in kinds if kind not in covered and kind not in mapped_covered]
+    # 已选站点：该站 NOTICE_TYPE_LABELS 没有的类型不要回落 parsed
+    #（大厅多类型 OR 时否则会对大站扫 notice_parsed → 网关 504）
+    if sid_filter and parsed_kinds:
+        site_labels = set(NOTICE_TYPE_LABELS.get(sid_filter, {}).values())
+        if site_labels:
+            parsed_kinds = [kind for kind in parsed_kinds if kind in site_labels]
     need_legacy = (
         "竞价公告" in kind_set
         and "采购公告" not in kind_set
         and (not sid_filter or sid_filter in JD_SITE_IDS)
     )
 
-    if prefer_exists:
-        parsed_q = Q()
-        if parsed_kinds:
-            parsed_filter = Q(notice_kind__in=parsed_kinds)
-            if sid_filter:
-                parsed_filter &= Q(site_id=sid_filter)
-            parsed_q |= Q(
-                Exists(NoticeParsed.objects.filter(notice_raw_id=OuterRef("pk")).filter(parsed_filter))
-            )
-        if need_legacy:
-            legacy_sites = [sid_filter] if sid_filter else list(JD_SITE_IDS)
-            parsed_q |= Q(
-                Exists(
-                    NoticeParsed.objects.filter(
-                        notice_raw_id=OuterRef("pk"),
-                        site_id__in=legacy_sites,
-                        notice_kind="采购公告",
-                    )
-                )
-            )
-        combined = type_q | mapped_q | parsed_q
-        return combined if combined else Q(pk__in=[])
-
-    # 有日期/站点等 scope 时用 Exists，避免闲置后物化大 id 列表拖慢首屏 COUNT
     parsed_q = Q()
     if parsed_kinds or need_legacy:
-        if scope_q is not None or prefer_exists:
+        # 已选站点：半连接 IN，并把日期/站点 scope 下推到子查询，避免扫全站历史 parsed
+        if sid_filter and not prefer_exists:
+            scoped_raw = NoticeRaw.objects.filter(site_id=sid_filter)
+            if scope_q is not None:
+                scoped_raw = scoped_raw.filter(scope_q)
+            scoped_raw_ids = scoped_raw.values("pk")
+
+            def _site_parsed_ids(kind_list: list[str]):
+                return NoticeParsed.objects.filter(
+                    site_id=sid_filter,
+                    notice_kind__in=kind_list,
+                    notice_raw_id__in=scoped_raw_ids,
+                ).values("notice_raw_id")
+
+            if parsed_kinds:
+                parsed_q |= Q(pk__in=_site_parsed_ids(parsed_kinds))
+            if need_legacy:
+                parsed_q |= Q(pk__in=_site_parsed_ids(["采购公告"]))
+        elif prefer_exists or scope_q is not None:
+            # 关键词已收窄 / 仅有日期 scope：相关 Exists 更合适，避免物化超大 id 列表
             if parsed_kinds:
                 parsed_filter = Q(notice_kind__in=parsed_kinds)
                 if sid_filter:
@@ -1991,6 +1992,42 @@ def _parse_budget_bound(value: str | int | float | None) -> float | None:
     return amount
 
 
+def _budget_amount_filter_q(
+    *,
+    budget_min: str | int | float | None = "",
+    budget_max: str | int | float | None = "",
+    site_id: str = "",
+    publish_date_from: str = "",
+    publish_date_to: str = "",
+) -> Q | None:
+    """预算筛选：半连接 notice_parsed，并把发布日下推，避免相关 Exists 拖慢 COUNT。"""
+    lo = _parse_budget_bound(budget_min)
+    hi = _parse_budget_bound(budget_max)
+    if lo is None and hi is None:
+        return None
+    parsed = NoticeParsed.objects.filter(budget_amount__isnull=False)
+    if lo is not None:
+        parsed = parsed.filter(budget_amount__gte=lo)
+    if hi is not None:
+        parsed = parsed.filter(budget_amount__lte=hi)
+    sid = (site_id or "").strip()
+    if sid:
+        parsed = parsed.filter(site_id=sid)
+    publish_lo, publish_hi = _range_bound_strings(
+        _parse_filter_ymd(publish_date_from),
+        _parse_filter_ymd(publish_date_to),
+    )
+    if publish_lo:
+        bound = _wall_clock_as_db_dt(publish_lo)
+        if bound is not None:
+            parsed = parsed.filter(publish_time__gte=bound)
+    if publish_hi:
+        bound = _wall_clock_as_db_dt(publish_hi)
+        if bound is not None:
+            parsed = parsed.filter(publish_time__lt=bound)
+    return Q(pk__in=parsed.values("notice_raw_id"))
+
+
 PROCUREMENT_MODE_ALIASES: dict[str, tuple[str, ...]] = {
     "竞价": ("竞价",),
     "反拍": ("反拍", "电子反拍"),
@@ -2263,6 +2300,7 @@ def query_crawled_notices(
         kinds = _parse_notice_kinds(notice_kind, *notice_kinds)
     else:
         kinds = _parse_notice_kinds(notice_kind, notice_kinds or "")
+    # 关键词收窄后可用 Exists；已选站点走半连接（见 _raw_ids_for_kinds），禁止大站相关子查询
     if kinds:
         qs = qs.filter(
             _raw_ids_for_kinds(
@@ -2313,13 +2351,15 @@ def query_crawled_notices(
         qs = qs.filter(progress_q)
     budget_lo = _parse_budget_bound(budget_min)
     budget_hi = _parse_budget_bound(budget_max)
-    if budget_lo is not None or budget_hi is not None:
-        amount_filters: dict = {"budget_amount__isnull": False}
-        if budget_lo is not None:
-            amount_filters["budget_amount__gte"] = budget_lo
-        if budget_hi is not None:
-            amount_filters["budget_amount__lte"] = budget_hi
-        qs = qs.filter(Exists(NoticeParsed.objects.filter(notice_raw_id=OuterRef("pk"), **amount_filters)))
+    budget_q = _budget_amount_filter_q(
+        budget_min=budget_min,
+        budget_max=budget_max,
+        site_id=site_id,
+        publish_date_from=publish_date_from,
+        publish_date_to=publish_date_to,
+    )
+    if budget_q is not None:
+        qs = qs.filter(budget_q)
     has_budget = budget_lo is not None or budget_hi is not None
     has_filter = bool(
         site_id
@@ -2455,12 +2495,23 @@ def notice_list(request):
         kind_scope = day_q
         if search:
             qs = qs.filter(_keyword_search_q(search, scope_q=day_q))
+
+        progress_targets = _normalize_progress_targets(progress)
+        # 商机大厅默认三类齐全时跳过进度 SQL
+        if set(progress_targets) >= {"ongoing", "upcoming", "ended"}:
+            progress_targets = []
+        progress_target = progress_targets[0] if len(progress_targets) == 1 else None
+        # 需要分平台计数时不能先按 site 收窄；否则点「采购平台」可先收窄再筛类型
+        need_site_breakdown = progress_target in {"ongoing", "upcoming"}
+        if site_id and not need_site_breakdown:
+            qs = qs.filter(site_id=site_id)
+            kind_scope = (kind_scope & Q(site_id=site_id)) if kind_scope is not None else Q(site_id=site_id)
+
         if notice_kinds:
-            # 分平台计数时不限站点；列表再按 site_id 收窄
             qs = qs.filter(
                 _raw_ids_for_kinds(
                     notice_kinds,
-                    "",
+                    site_id if (site_id and not need_site_breakdown) else "",
                     prefer_exists=bool(search),
                     scope_q=kind_scope,
                 )
@@ -2477,10 +2528,6 @@ def notice_list(request):
         if field_q is not None:
             qs = qs.filter(field_q)
 
-        progress_targets = _normalize_progress_targets(progress)
-        # 商机大厅默认三类齐全时跳过进度 SQL
-        if set(progress_targets) >= {"ongoing", "upcoming", "ended"}:
-            progress_targets = []
         if progress_targets:
             progress_q = Q()
             for target in progress_targets:
@@ -2489,17 +2536,18 @@ def notice_list(request):
 
         budget_lo = _parse_budget_bound(budget_min)
         budget_hi = _parse_budget_bound(budget_max)
-        if budget_lo is not None or budget_hi is not None:
-            amount_filters: dict = {"budget_amount__isnull": False}
-            if budget_lo is not None:
-                amount_filters["budget_amount__gte"] = budget_lo
-            if budget_hi is not None:
-                amount_filters["budget_amount__lte"] = budget_hi
-            qs = qs.filter(Exists(NoticeParsed.objects.filter(notice_raw_id=OuterRef("pk"), **amount_filters)))
+        budget_q = _budget_amount_filter_q(
+            budget_min=budget_min,
+            budget_max=budget_max,
+            site_id=site_id,
+            publish_date_from=publish_from,
+            publish_date_to=publish_to,
+        )
+        if budget_q is not None:
+            qs = qs.filter(budget_q)
 
         site_counts: list[dict[str, Any]] = []
-        progress_target = progress_targets[0] if len(progress_targets) == 1 else None
-        if progress_target in {"ongoing", "upcoming"}:
+        if need_site_breakdown:
             # 进度随时间变化，短缓存即可
             counts_key = (
                 "site_counts:"
@@ -2521,7 +2569,7 @@ def notice_list(request):
                     _site_counts_cache.clear()
                     _site_counts_cache.update(alive)
 
-        if site_id:
+        if site_id and need_site_breakdown:
             qs = qs.filter(site_id=site_id)
 
         has_budget = budget_lo is not None or budget_hi is not None

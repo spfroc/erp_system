@@ -54,7 +54,12 @@ def _hall_pages(total: int, page_size: int, *, early_pages: int = 3) -> list[int
 def warm_portal_hot_paths() -> dict:
     from apps.data_store.notice_tagging import period_bounds, safe_stats
     from apps.data_store.notice_views import _cached_raw_total, query_crawled_notices
-    from apps.data_store.notices import PORTAL_DEAL_NOTICE_KINDS, clamp_portal_publish_date_from, clamp_public_publish_date_from
+    from apps.data_store.notices import (
+        PORTAL_DEAL_NOTICE_KINDS,
+        clamp_portal_publish_date_from,
+        clamp_public_publish_date_from,
+        portal_notice_range_ok,
+    )
     from apps.data_store.portal import (
         PORTAL_HALL_KINDS,
         PORTAL_NOTICE_KINDS,
@@ -98,9 +103,13 @@ def warm_portal_hot_paths() -> dict:
         result["ok"] = False
         result["steps"]["notices_default"] = str(exc)
 
-    # 门户三端大厅页签（商机/公告/意向），与管理后台 Notices 默认筛选对齐
+    # 门户三端大厅页签（商机/公告/意向），与真实请求一致：默认带 publishDateTo=今天
     try:
         publish_from, _ = clamp_portal_publish_date_from("", has_analytics=False)
+        publish_from, publish_to = portal_notice_range_ok(
+            publish_from,
+            timezone.localdate().isoformat(),
+        )
         page_size = 24
         portal_tabs = [
             {"name": "opportunity", "kinds": PORTAL_HALL_KINDS, "progress": "ongoing,upcoming,ended"},
@@ -121,7 +130,7 @@ def warm_portal_hot_paths() -> dict:
                     if kind not in set(PORTAL_DEAL_NOTICE_KINDS)
                 ]
             body["publishDateFrom"] = publish_from
-            body["publishDateTo"] = ""
+            body["publishDateTo"] = publish_to
             body["hasAnalyticsService"] = has_analytics
             body["maxLookbackMonths"] = 6
             body["defaultLookbackMonths"] = 1
@@ -140,6 +149,7 @@ def warm_portal_hot_paths() -> dict:
                 page_size=page_size,
                 notice_kinds=tab["kinds"],
                 publish_date_from=publish_from,
+                publish_date_to=publish_to,
                 progress=tab["progress"],
             )
             total = int(first.get("total") or 0)
@@ -152,6 +162,7 @@ def warm_portal_hot_paths() -> dict:
                         page_size=page_size,
                         notice_kinds=tab["kinds"],
                         publish_date_from=publish_from,
+                        publish_date_to=publish_to,
                         progress=tab["progress"],
                     )
                 )
@@ -163,7 +174,7 @@ def warm_portal_hot_paths() -> dict:
                         page=page,
                         page_size=page_size,
                         publish_date_from=publish_from,
-                        publish_date_to="",
+                        publish_date_to=publish_to,
                         notice_kind="",
                         notice_kinds=tab["kinds"],
                         exclude_notice_kinds="",
@@ -171,7 +182,80 @@ def warm_portal_hot_paths() -> dict:
                     )
                     cache.set(cache_key, _portal_swr_pack(body), PORTAL_NOTICES_DEFAULT_CACHE_SECONDS)
                 hall_report.append({"tab": tab["name"], "page": page, "total": total})
+
+        # 采购平台 chip：各站点商机大厅首页（点「山东省框架协议」等不再冷 COUNT）
+        site_chip_report = []
+        opp_tab = next(tab for tab in portal_tabs if tab["name"] == "opportunity")
+        for site in site_options(None):
+            sid = str(site.get("id") or "").strip()
+            if not sid:
+                continue
+            payload = query_crawled_notices(
+                page=1,
+                page_size=page_size,
+                site_id=sid,
+                notice_kinds=opp_tab["kinds"],
+                publish_date_from=publish_from,
+                publish_date_to=publish_to,
+                progress=opp_tab["progress"],
+            )
+            for has_analytics in (False, True):
+                body = _pack_portal_hall(payload, has_analytics=has_analytics)
+                cache_key = portal_hall_swr_cache_key(
+                    scope_part="all",
+                    has_analytics=has_analytics,
+                    page=1,
+                    page_size=page_size,
+                    publish_date_from=publish_from,
+                    publish_date_to=publish_to,
+                    notice_kind="",
+                    notice_kinds=opp_tab["kinds"],
+                    exclude_notice_kinds="",
+                    progress=opp_tab["progress"],
+                    site_id=sid,
+                )
+                cache.set(cache_key, _portal_swr_pack(body), PORTAL_NOTICES_DEFAULT_CACHE_SECONDS)
+            site_chip_report.append({"site": sid, "total": payload.get("total")})
+        # 采购预算 chip：商机大厅首页（点「5-10万」等不再冷 COUNT）
+        budget_chip_report = []
+        budget_ranges = [
+            ("0", "50000"),
+            ("50000", "100000"),
+            ("100000", "500000"),
+            ("500000", ""),
+        ]
+        for bmin, bmax in budget_ranges:
+            payload = query_crawled_notices(
+                page=1,
+                page_size=page_size,
+                notice_kinds=opp_tab["kinds"],
+                publish_date_from=publish_from,
+                publish_date_to=publish_to,
+                progress=opp_tab["progress"],
+                budget_min=bmin,
+                budget_max=bmax,
+            )
+            for has_analytics in (False, True):
+                body = _pack_portal_hall(payload, has_analytics=has_analytics)
+                cache_key = portal_hall_swr_cache_key(
+                    scope_part="all",
+                    has_analytics=has_analytics,
+                    page=1,
+                    page_size=page_size,
+                    publish_date_from=publish_from,
+                    publish_date_to=publish_to,
+                    notice_kind="",
+                    notice_kinds=opp_tab["kinds"],
+                    exclude_notice_kinds="",
+                    progress=opp_tab["progress"],
+                    budget_min=bmin,
+                    budget_max=bmax,
+                )
+                cache.set(cache_key, _portal_swr_pack(body), PORTAL_NOTICES_DEFAULT_CACHE_SECONDS)
+            budget_chip_report.append({"budget": f"{bmin}-{bmax}", "total": payload.get("total")})
         result["steps"]["notices_hall"] = hall_report
+        result["steps"]["notices_hall_sites"] = site_chip_report
+        result["steps"]["notices_hall_budgets"] = budget_chip_report
     except Exception as exc:
         logger.exception("warm notices hall failed")
         result["ok"] = False
@@ -258,6 +342,37 @@ def warm_portal_hot_paths() -> dict:
                 )
                 public_pages.append({"tab": tab["name"], "page": page, "total": body["total"]})
 
+        # 官网采购平台 chip：各站点商机大厅第 1 页
+        public_site_pages = []
+        opp_kinds = PUBLIC_OPPORTUNITY_NOTICE_KINDS
+        opp_progress = "ongoing,upcoming,ended"
+        for site in site_options(None):
+            sid = str(site.get("id") or "").strip()
+            if not sid:
+                continue
+            payload = query_crawled_notices(
+                page=1,
+                page_size=20,
+                site_id=sid,
+                notice_kinds=opp_kinds,
+                publish_date_from=public_from,
+                progress=opp_progress,
+            )
+            body = _public_body(payload, publish_from_value=public_from)
+            cache.set(
+                _public_swr_key(
+                    page=1,
+                    page_size=20,
+                    publish_from_value=public_from,
+                    notice_kinds=opp_kinds,
+                    progress=opp_progress,
+                    site_id=sid,
+                ),
+                _portal_swr_pack(body),
+                PUBLIC_CRAWLED_HARD_SECONDS,
+            )
+            public_site_pages.append({"site": sid, "total": body["total"]})
+
         quad_pages = []
         for quad in PUBLIC_HOME_QUAD_SPECS:
             payload = query_crawled_notices(
@@ -289,6 +404,7 @@ def warm_portal_hot_paths() -> dict:
                 }
             )
         result["steps"]["public_opportunity"] = public_pages
+        result["steps"]["public_site_chips"] = public_site_pages
         result["steps"]["public_home_quad"] = quad_pages
     except Exception as exc:
         logger.exception("warm public opportunity failed")

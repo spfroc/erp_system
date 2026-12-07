@@ -141,6 +141,8 @@ import {
   normalizeServiceAllocations,
   invoiceDirectProjectIds,
   deriveServiceProjectInvoiceStatus,
+  serviceProjectIdsLinkedByInvoice,
+  withSyncedServiceProjectInvoiceStatuses,
   invoiceAmountForServiceOrder,
   serviceOrderInvoicedAmount,
   PRODUCT_PROJECT_STATUSES,
@@ -2098,6 +2100,11 @@ function projectHasActiveInvoice(data: AppData, projectId: string) {
 }
 
 function projectInvoiceStatusText(data: AppData, project: Project) {
+  // 服务项目以关联发票实算为准，避免删票后库里仍留「已开全部」
+  if (project.type === "服务项目") {
+    if (project.invoiceStatus === "无需") return "无需";
+    return deriveServiceProjectInvoiceStatus(data, project.id);
+  }
   if (projectHasActiveInvoice(data, project.id)) return "已开全部";
   return project.invoiceStatus;
 }
@@ -2327,9 +2334,11 @@ async function linkInvoiceToOrderRecord(params: {
   const nextData = {
     ...params.data,
     invoices: params.data.invoices.map((item) => item.id === params.invoiceId ? nextInvoice : item),
-    projects: params.data.projects.map((item) => item.id === project.id && item.type === "服务项目" ? { ...item, invoiceStatus: "已开全部" as const } : item),
   };
-  const synced = project.type === "商品项目" ? applyProductProjectSync(nextData, project.id) : { data: nextData };
+  const withServiceStatus = project.type === "服务项目"
+    ? withSyncedServiceProjectInvoiceStatuses(nextData, [project.id])
+    : nextData;
+  const synced = project.type === "商品项目" ? applyProductProjectSync(withServiceStatus, project.id) : { data: withServiceStatus };
   const lineNames = (nextInvoice.lineItems ?? [])
     .filter((item) => params.type === "sales" ? item.salesOrderId === params.order.id : item.purchaseOrderId === params.order.id)
     .map((item) => `${item.productName} ${money(item.amount ?? 0)}`)
@@ -14267,14 +14276,20 @@ function Invoices({ data, commit, can }: { data: AppData; commit: (data: AppData
       };
       const reconciledInvoice = reconcileInvoiceProjectIds(data, invoice);
       const nextInvoices = [reconciledInvoice, ...data.invoices];
-      await commit(
+      const nextData = withSyncedServiceProjectInvoiceStatuses(
         {
           ...data,
           organizations: nextOrganizations,
           products: nextProducts,
           invoices: nextInvoices,
-          projects: data.projects.map((item) => item.type === "服务项目" && linkedProjectIds.includes(item.id) ? { ...item, invoiceStatus: "已开全部" } : item),
         },
+        serviceProjectIdsLinkedByInvoice(
+          { projects: data.projects },
+          reconciledInvoice,
+        ),
+      );
+      await commit(
+        nextData,
           { action: "新增发票", targetType: "发票", targetName: invoice.invoiceNo ?? project?.name ?? "未关联项目发票", operator: "当前用户", detail: `${type}发票关联项目 ${linkedProjectIds.length} 个，销售订单 ${finalSalesOrderIds.length} 个，采购订单 ${finalPurchaseOrderIds.length} 个` },
       );
       resetInvoiceForm();
@@ -14290,8 +14305,13 @@ function Invoices({ data, commit, can }: { data: AppData; commit: (data: AppData
       window.alert("已确认的发票不可删除。");
       return;
     }
-    await commit(
+    const affectedProjectIds = serviceProjectIdsLinkedByInvoice(data, invoice);
+    const nextData = withSyncedServiceProjectInvoiceStatuses(
       { ...data, invoices: data.invoices.filter((item) => item.id !== invoice.id) },
+      affectedProjectIds,
+    );
+    await commit(
+      nextData,
       { action: "删除发票", targetType: "发票", targetName: invoice.invoiceNo || "未录入发票号", operator: "当前用户", detail: "开发环境允许删除发票记录" },
     );
     if (selectedInvoiceId === invoice.id) setSelectedInvoiceId("");
@@ -14303,8 +14323,14 @@ function Invoices({ data, commit, can }: { data: AppData; commit: (data: AppData
       setEditingInvoiceStatusId("");
       return;
     }
+    const affectedProjectIds = serviceProjectIdsLinkedByInvoice(data, invoice);
+    const nextInvoices = data.invoices.map((item) => item.id === invoice.id ? { ...item, status: nextStatus } : item);
+    const nextData = withSyncedServiceProjectInvoiceStatuses(
+      { ...data, invoices: nextInvoices },
+      affectedProjectIds,
+    );
     await commit(
-      { ...data, invoices: data.invoices.map((item) => item.id === invoice.id ? { ...item, status: nextStatus } : item) },
+      nextData,
       { action: "修改发票状态", targetType: "发票", targetName: invoice.invoiceNo || "未录入发票号", operator: "当前用户", detail: `${invoice.status} -> ${nextStatus}` },
     );
     setEditingInvoiceStatusId("");

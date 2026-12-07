@@ -1347,7 +1347,7 @@ def public_crawled_notices(request):
         request.GET.get("excludeNoticeKinds") or request.GET.get("exclude_notice_kinds") or ""
     ).strip()
 
-    # 与管理后台一致：无关键词/金额等重筛时走直查 + COUNT 缓存；SWR 只做加速、不长时间堵请求
+    # 站点/预算 chip 仍走 SWR；关键词/地区/排序等重筛才绕过
     hall_light = not any(
         [
             search,
@@ -1355,8 +1355,6 @@ def public_crawled_notices(request):
             project_code,
             project_name,
             region_name,
-            budget_min,
-            budget_max,
             procurement_mode,
             sort,
             exclude_notice_kinds,
@@ -1409,6 +1407,8 @@ def public_crawled_notices(request):
             # 无 siteId 时保持旧键，兼容已有预热；田字格等带站点查询追加后缀
             if site_id:
                 cache_parts.append(f"site:{site_id}")
+            if budget_min or budget_max:
+                cache_parts.append(f"budget:{budget_min}:{budget_max}")
             cache_key = "public_crawled_notices_swr_v1:" + hashlib.md5(
                 "|".join(cache_parts).encode("utf-8")
             ).hexdigest()
@@ -1497,6 +1497,8 @@ def portal_hall_swr_cache_key(
     exclude_notice_kinds: str,
     progress: str,
     site_id: str = "",
+    budget_min: str = "",
+    budget_max: str = "",
 ) -> str:
     cache_parts = [
         scope_part,
@@ -1512,6 +1514,8 @@ def portal_hall_swr_cache_key(
     ]
     if site_id:
         cache_parts.append(f"site:{site_id}")
+    if budget_min or budget_max:
+        cache_parts.append(f"budget:{budget_min}:{budget_max}")
     return "portal_notices_hall_v1:" + hashlib.md5("|".join(cache_parts).encode("utf-8")).hexdigest()
 
 
@@ -1637,7 +1641,7 @@ def portal_notices(request):
             notice_kinds = ",".join(visible_kinds)
         exclude_notice_kinds = ""
 
-    # 与管理后台一致：站点筛选仍算轻量（走 COUNT 缓存）；关键词/金额等才绕过 SWR
+    # 站点/采购预算 chip 仍算轻量（走 SWR）；关键词/地区/排序等重筛才绕过
     hall_light = not any(
         [
             search,
@@ -1648,8 +1652,6 @@ def portal_notices(request):
             goods_name,
             region_name,
             procurement_mode,
-            budget_min,
-            budget_max,
             start_date_from,
             start_date_to,
             end_date_from,
@@ -1718,6 +1720,8 @@ def portal_notices(request):
                 exclude_notice_kinds=exclude_notice_kinds,
                 progress=progress,
                 site_id=site_id,
+                budget_min=budget_min,
+                budget_max=budget_max,
             )
             payload = _portal_swr_get_or_build(
                 cache_key,

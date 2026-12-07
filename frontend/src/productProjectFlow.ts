@@ -503,6 +503,44 @@ export function deriveServiceProjectInvoiceStatus(
   return allFull ? "已开全部" : "已开部分";
 }
 
+/** 发票直接挂到的服务项目 id（含 serviceAllocations）。 */
+export function serviceProjectIdsLinkedByInvoice(
+  data: Pick<AppData, "projects">,
+  invoice: Pick<Invoice, "projectId" | "projectIds" | "serviceAllocations">,
+): string[] {
+  const ids = new Set<string>([
+    ...invoiceDirectProjectIds(invoice),
+    ...normalizeServiceAllocations(invoice.serviceAllocations).map((item) => item.projectId),
+  ]);
+  return Array.from(ids).filter(
+    (id) => data.projects.find((project) => project.id === id)?.type === "服务项目",
+  );
+}
+
+/**
+ * 按当前 invoices 回写服务项目 invoiceStatus。
+ * projectIds 为空时重算全部服务项目；「无需」保持不变。
+ */
+export function withSyncedServiceProjectInvoiceStatuses(
+  data: AppData,
+  projectIds?: Iterable<string>,
+): AppData {
+  const targetIds = projectIds
+    ? new Set(Array.from(projectIds).filter(Boolean))
+    : null;
+  let changed = false;
+  const projects = data.projects.map((project) => {
+    if (project.type !== "服务项目") return project;
+    if (targetIds && !targetIds.has(project.id)) return project;
+    if (project.invoiceStatus === "无需") return project;
+    const nextStatus = deriveServiceProjectInvoiceStatus(data, project.id);
+    if (nextStatus === project.invoiceStatus) return project;
+    changed = true;
+    return { ...project, invoiceStatus: nextStatus };
+  });
+  return changed ? { ...data, projects } : data;
+}
+
 export function applyServiceInvoiceAllocation(
   data: Pick<AppData, "projects" | "salesOrders" | "purchaseOrders">,
   invoice: Invoice,

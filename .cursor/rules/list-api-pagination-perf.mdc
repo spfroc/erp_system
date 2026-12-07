@@ -51,8 +51,10 @@ else:
 
 1. SWR 硬未命中时同伴重建最多短暂等待（约 1s），超时自行直查，禁止空等十余秒
 2. 预热键与真实请求键一致（含 `page_size`、默认 `noticeKinds`/`progress`、`publishDateFrom`；带 `siteId` 时追加后缀）
-3. 默认大厅页签（商机/公告/意向）与官网首页田字格纳入预热；中段页也要预热，因一半附近 OFFSET 最差
+3. 默认大厅页签（商机/公告/意向）、官网首页田字格、以及各「采购平台」chip 的商机大厅第 1 页纳入预热；中段页也要预热，因一半附近 OFFSET 最差
 4. 筛选 COUNT 使用 Redis SWR（软过期先返回旧值）；COUNT 单飞锁等待同样不超过约 1s，禁止中段翻页干等 12s+
+5. 已选 `siteId` 时先按站点收窄再叠类型；该站分类体系没有的类型不要回落 `notice_parsed`（否则大站 COUNT 网关 504）；必要的 parsed 兜底用带日期 scope 的半连接；`prefer_exists` 仅用于关键词已收窄的场景
+6. 采购预算 chip（如 5-10 万）用 `notice_parsed` 半连接并下推发布日，禁止相关 `Exists`；Portal/官网预算 chip 纳入 SWR 键并预热首页
 
 ## 验收
 

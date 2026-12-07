@@ -27,6 +27,8 @@ import {
   invoiceAmountForOrder,
   invoiceAmountForServiceOrder,
   serviceOrderInvoicedAmount,
+  deriveServiceProjectInvoiceStatus,
+  withSyncedServiceProjectInvoiceStatuses,
   invoiceLineGrossAmount,
   allocatedInvoiceLineGross,
   applyInvoiceLineAllocations,
@@ -805,5 +807,60 @@ describe("productProjectFlow", () => {
     expect(invoiceAllocatedAmount(seedData, legacy)).toBe(2000);
     expect(invoiceRemainingAmount(seedData, legacy)).toBe(0);
     expect(invoiceLinkBlockReason(seedData, legacy, { kind: "service", projectId: "pj-3" })).toBeTruthy();
+  });
+
+  it("resets service project invoiceStatus after linked invoice is removed", () => {
+    const serviceProject = seedData.projects.find((project) => project.type === "服务项目");
+    expect(serviceProject).toBeTruthy();
+    const projectId = serviceProject!.id;
+    const serviceOrder = {
+      ...(seedData.serviceOrders[0] ?? {
+        id: "svc-test",
+        projectId,
+        orderNo: "SV-TEST",
+        customerOrgId: serviceProject!.customerOrgId,
+        amount: 1000,
+        receivableAmount: 1000,
+        receivedAmount: 0,
+        status: "已付款" as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }),
+      id: "svc-resync",
+      projectId,
+      amount: 1000,
+      receivableAmount: 1000,
+      status: "已付款" as const,
+    };
+    const invoice = {
+      ...seedData.invoices[0],
+      id: "inv-resync",
+      type: "销项" as const,
+      status: "待确认" as const,
+      amount: 1000,
+      projectId,
+      projectIds: [projectId],
+      salesOrderIds: [],
+      purchaseOrderIds: [],
+      lineItems: [],
+      serviceAllocations: [{ projectId, serviceOrderId: serviceOrder.id, amount: 1000 }],
+    };
+    const withInvoice = {
+      ...seedData,
+      projects: seedData.projects.map((project) => project.id === projectId
+        ? { ...project, type: "服务项目" as const, invoiceStatus: "待开" as const }
+        : project),
+      serviceOrders: [...seedData.serviceOrders.filter((order) => order.projectId !== projectId), serviceOrder],
+      invoices: [invoice, ...seedData.invoices.filter((item) => item.id !== invoice.id)],
+    };
+    const marked = withSyncedServiceProjectInvoiceStatuses(withInvoice, [projectId]);
+    expect(deriveServiceProjectInvoiceStatus(marked, projectId)).toBe("已开全部");
+    expect(marked.projects.find((project) => project.id === projectId)?.invoiceStatus).toBe("已开全部");
+
+    const afterDelete = withSyncedServiceProjectInvoiceStatuses(
+      { ...marked, invoices: marked.invoices.filter((item) => item.id !== invoice.id) },
+      [projectId],
+    );
+    expect(afterDelete.projects.find((project) => project.id === projectId)?.invoiceStatus).toBe("待开");
   });
 });
