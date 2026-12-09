@@ -104,7 +104,31 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = os.getenv("MEDIA_URL", "/media/")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# 阿里云 OSS（默认关闭；USE_OSS_STORAGE=1 后 ManagedFile 等 FileField 写入 OSS）
+# 密钥只放环境变量 / .env.oss.local，勿提交仓库。
+OSS_ACCESS_ID = os.getenv("OSS_ACCESS_ID", "") or os.getenv("OSS_ACCESS_KEY_ID", "")
+OSS_ACCESS_KEY = os.getenv("OSS_ACCESS_KEY", "") or os.getenv("OSS_ACCESS_KEY_SECRET", "")
+OSS_BUCKET = os.getenv("OSS_BUCKET", "") or os.getenv("OSS_BUCKET_NAME", "")
+OSS_ENDPOINT = os.getenv("OSS_ENDPOINT", "")
+OSS_DOMAIN = os.getenv("OSS_DOMAIN", "")
+OSS_PREFIX = os.getenv("OSS_PREFIX", "erp").strip().strip("/")
+USE_OSS_STORAGE = os.getenv("USE_OSS_STORAGE", "0") == "1"
+
+STORAGES = {
+    "default": {
+        "BACKEND": (
+            "apps.data_store.oss_storage.AliyunOSSStorage"
+            if USE_OSS_STORAGE
+            else "django.core.files.storage.FileSystemStorage"
+        ),
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG

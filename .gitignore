@@ -13,6 +13,8 @@ deploy/.env.assistant.local
 **/.env.assistant.local
 deploy/.env.wechat.mp.local
 **/.env.wechat.mp.local
+deploy/.env.oss.local
+**/.env.oss.local
 backend/media/
 npm-debug.log*
 .DS_Store
