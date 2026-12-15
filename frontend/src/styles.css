@@ -8813,6 +8813,14 @@ nav button:hover {
   line-height: 1.45;
 }
 
+.admin-tool-job-main em.admin-tool-job-hint {
+  color: #b54708;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
 .table-row.admin-tool-job-table {
   grid-template-columns: minmax(180px, 1.4fr) 90px minmax(140px, 1fr) minmax(200px, 1.1fr) minmax(140px, auto);
   align-items: start;

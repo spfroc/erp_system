@@ -9,8 +9,10 @@ from django.utils import timezone
 
 from .admin_tool_customer_duplicate import (
     build_result_bytes,
+    friendly_workbook_error,
     match_served_rows,
     parse_customer_duplicate_workbook,
+    read_field_file_bytes,
 )
 from .admin_tool_models import AdminToolJob
 
@@ -23,8 +25,11 @@ def _run_customer_duplicate_screen(job: AdminToolJob) -> None:
     job.error_message = ""
     job.save(update_fields=["status", "started_at", "error_message"])
     try:
-        with job.input_file.open("rb") as handle:
-            rows = parse_customer_duplicate_workbook(handle)
+        rows = parse_customer_duplicate_workbook(read_field_file_bytes(job.input_file))
+        if not rows:
+            raise ValueError(
+                "未读到有效数据行。请确认已按模板填写「店铺ID」或「公司名称」，且表头可识别。"
+            )
         matched, stats = match_served_rows(rows, platform=job.platform or "")
         if job.result_file:
             job.result_file.delete(save=False)
@@ -52,8 +57,12 @@ def _run_customer_duplicate_screen(job: AdminToolJob) -> None:
         )
     except Exception as exc:  # noqa: BLE001
         logger.exception("customer duplicate screen job %s failed", job.id)
+        message = str(exc).strip()
+        if isinstance(exc, ValueError) and message:
+            job.error_message = message[:2000]
+        else:
+            job.error_message = friendly_workbook_error(exc)[:2000]
         job.status = AdminToolJob.STATUS_FAILED
-        job.error_message = str(exc)[:2000]
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "error_message", "finished_at"])
 

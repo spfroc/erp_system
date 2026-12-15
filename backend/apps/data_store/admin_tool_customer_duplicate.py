@@ -233,6 +233,46 @@ def _parse_with_zip_xml(file_obj) -> list[CustomerDuplicateRow]:
     return rows
 
 
+def friendly_workbook_error(exc: BaseException) -> str:
+    """将 openpyxl/zip 等底层英文异常转成可展示的中文说明。"""
+    text = str(exc or "").strip()
+    lower = text.lower()
+    if "cannot be reopened" in lower or "file is not a zip" in lower:
+        return "Excel 文件无法读取，请另存为标准 .xlsx 后重试（勿直接上传临时下载文件或损坏文件）。"
+    if "no valid workbook" in lower or "not a valid" in lower:
+        return "不是有效的 Excel 工作簿，请使用「下载模板」填写后再上传。"
+    if "bad zip" in lower or "zipfile" in lower:
+        return "Excel 压缩包损坏或格式不正确，请重新导出为 .xlsx。"
+    if text:
+        return f"无法解析 Excel：{text}"
+    return "无法解析 Excel，请检查文件后重试。"
+
+
+def read_field_file_bytes(field_file) -> bytes:
+    """读取已落盘的上传文件。
+
+    FieldFile.save 之后仍握着上传时的句柄。第一次 with open 会把它关掉，
+    再次 open 会抛 “The file cannot be reopened.”。先丢掉句柄，再从 storage 读。
+    """
+    cached = getattr(field_file, "_file", None)
+    if cached is not None:
+        try:
+            cached.close()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            del field_file.file
+        except Exception:  # noqa: BLE001
+            field_file.__dict__.pop("_file", None)
+    with field_file.open("rb") as handle:
+        payload = handle.read()
+    try:
+        del field_file.file
+    except Exception:  # noqa: BLE001
+        field_file.__dict__.pop("_file", None)
+    return payload if isinstance(payload, (bytes, bytearray)) else bytes(payload)
+
+
 def parse_customer_duplicate_workbook(file_obj) -> list[CustomerDuplicateRow]:
     """解析上传/模板 workbook；兼容多 sheet、表头不在首行。"""
     if hasattr(file_obj, "seek"):
@@ -240,15 +280,20 @@ def parse_customer_duplicate_workbook(file_obj) -> list[CustomerDuplicateRow]:
             file_obj.seek(0)
         except Exception:  # noqa: BLE001
             pass
+    raw = file_obj.read() if hasattr(file_obj, "read") else file_obj
+    if not raw:
+        raise ValueError("上传文件为空，请重新选择 Excel 后重试。")
+    payload = raw if isinstance(raw, (bytes, bytearray)) else bytes(raw)
+    # 先读入内存，避免 storage 流/只读 workbook 关闭后再打开触发 “cannot be reopened”
+    primary = io.BytesIO(payload)
     try:
-        return _parse_with_openpyxl(file_obj)
-    except Exception:
-        if hasattr(file_obj, "seek"):
-            try:
-                file_obj.seek(0)
-            except Exception:  # noqa: BLE001
-                pass
-        return _parse_with_zip_xml(file_obj)
+        return _parse_with_openpyxl(primary)
+    except Exception as first:  # noqa: BLE001
+        fallback = io.BytesIO(payload)
+        try:
+            return _parse_with_zip_xml(fallback)
+        except Exception:  # noqa: BLE001
+            raise ValueError(friendly_workbook_error(first)) from first
 
 
 def build_served_merchant_indexes(

@@ -26,9 +26,9 @@ type JobItem = {
 };
 
 async function readJson<T>(response: Response): Promise<T> {
-  const data = (await response.json()) as T & { detail?: string };
+  const data = (await response.json()) as T & { detail?: string; errorMessage?: string };
   if (response.status === 401) throw new AuthExpiredError();
-  if (!response.ok) throw new Error(data.detail || "请求失败");
+  if (!response.ok) throw new Error(data.detail || data.errorMessage || "请求失败");
   return data;
 }
 
@@ -45,6 +45,28 @@ function formatTime(value?: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value.replace("T", " ").slice(0, 19);
   return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+function jobResultHint(job: JobItem): string {
+  if (job.status !== "success") return "";
+  const inputRows = job.stats?.inputRows ?? 0;
+  const matchedRows = job.stats?.matchedRows ?? 0;
+  if (inputRows <= 0) {
+    return "未读到有效数据行，请按模板填写「店铺ID」或「公司名称」后重试。";
+  }
+  if (matchedRows <= 0) {
+    return "未筛出与平台账号台账匹配的已服务客户，故无结果文件可下载。";
+  }
+  return "";
+}
+
+function localizeJobError(message?: string): string {
+  const text = (message || "").trim();
+  if (!text) return "";
+  if (/cannot be reopened/i.test(text)) {
+    return "Excel 文件无法读取，请另存为标准 .xlsx 后重试。";
+  }
+  return text;
 }
 
 export function CustomerDuplicateScreenTool({
@@ -337,7 +359,9 @@ export function CustomerDuplicateScreenTool({
             <span>时间</span>
             <span>操作</span>
           </div>
-          {jobs.map((job) => (
+          {jobs.map((job) => {
+            const resultHint = jobResultHint(job);
+            return (
             <div className="table-row admin-tool-job-table" key={job.id}>
               <div className="admin-tool-job-main">
                 <strong>{job.title || `#${job.id}`}</strong>
@@ -346,11 +370,13 @@ export function CustomerDuplicateScreenTool({
                   {job.platform ? ` · ${job.platform}` : ""}
                   {job.inputName ? ` · ${job.inputName}` : ""}
                 </em>
-                {job.errorMessage && <em className="form-error">{job.errorMessage}</em>}
+                {job.errorMessage && <em className="form-error">{localizeJobError(job.errorMessage)}</em>}
+                {!job.errorMessage && resultHint && <em className="admin-tool-job-hint">{resultHint}</em>}
               </div>
               <span>{statusLabel(job.status)}</span>
               <span>
                 输入 {job.stats?.inputRows ?? "—"} / 命中 {job.stats?.matchedRows ?? "—"}
+                {job.status === "success" && (job.stats?.matchedRows ?? 0) <= 0 ? "（无命中）" : ""}
               </span>
               <span>
                 {formatTime(job.createdAt)}
@@ -369,7 +395,8 @@ export function CustomerDuplicateScreenTool({
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
           {jobs.length === 0 && <div className="table-empty">暂无筛查记录</div>}
         </div>
 

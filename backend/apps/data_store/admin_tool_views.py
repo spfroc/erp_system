@@ -10,7 +10,9 @@ from django.views.decorators.http import require_http_methods
 from .admin_tool_customer_duplicate import (
     CUSTOMER_DUPLICATE_ASYNC_THRESHOLD,
     build_template_bytes,
+    friendly_workbook_error,
     parse_customer_duplicate_workbook,
+    read_field_file_bytes,
 )
 from .admin_tool_models import AdminToolJob
 from .admin_tool_tasks import _run_customer_duplicate_screen, run_customer_duplicate_screen_job
@@ -96,14 +98,11 @@ def customer_duplicate_screen_template(request):
 @require_http_methods(["GET", "POST"])
 def customer_duplicate_screen_jobs(request):
     if request.method == "GET":
-        user, error = _require_permission(request, "adminTool.view")
+        _user, error = _require_permission(request, "adminTool.view")
         if error:
             return error
+        # 有查看权限即可看到全部筛查记录，方便同事下载他人的结果。
         qs = AdminToolJob.objects.filter(tool_key=AdminToolJob.TOOL_CUSTOMER_DUPLICATE_SCREEN)
-        user_id = str((user or {}).get("id") or "")
-        # 非管理员仅看自己的任务；有 user.manage 可看全部
-        if not _has_permission(user, "user.manage"):
-            qs = qs.filter(created_by_user_id=user_id)
         try:
             page = max(int(request.GET.get("page") or 1), 1)
         except ValueError:
@@ -153,11 +152,19 @@ def customer_duplicate_screen_jobs(request):
 
     # 先数行决定同步/异步
     try:
-        with job.input_file.open("rb") as handle:
-            rows = parse_customer_duplicate_workbook(handle)
+        rows = parse_customer_duplicate_workbook(read_field_file_bytes(job.input_file))
+        if not rows:
+            raise ValueError(
+                "未读到有效数据行。请确认已按模板填写「店铺ID」或「公司名称」，且表头可识别。"
+            )
     except Exception as exc:  # noqa: BLE001
+        message = str(exc).strip()
         job.status = AdminToolJob.STATUS_FAILED
-        job.error_message = f"无法解析 Excel：{exc}"[:2000]
+        job.error_message = (
+            message[:2000]
+            if isinstance(exc, ValueError) and message
+            else friendly_workbook_error(exc)[:2000]
+        )
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "error_message", "finished_at"])
         return JsonResponse(_serialize_job(job), status=400)
@@ -203,7 +210,7 @@ def customer_duplicate_screen_job_detail(request, job_id: int):
         job.delete()
         return JsonResponse({"ok": True})
 
-    user, error = _require_permission(request, "adminTool.view")
+    _user, error = _require_permission(request, "adminTool.view")
     if error:
         return error
     job = AdminToolJob.objects.filter(
@@ -211,17 +218,13 @@ def customer_duplicate_screen_job_detail(request, job_id: int):
     ).first()
     if not job:
         return JsonResponse({"detail": "任务不存在"}, status=404)
-    if not _has_permission(user, "user.manage") and job.created_by_user_id != str(
-        (user or {}).get("id") or ""
-    ):
-        return JsonResponse({"detail": "无权查看该任务"}, status=403)
     return JsonResponse(_serialize_job(job))
 
 
 @csrf_exempt
 @require_http_methods(["GET"])
 def customer_duplicate_screen_job_download(request, job_id: int):
-    user, error = _require_permission(request, "customerDuplicateScreen.run")
+    _user, error = _require_permission(request, "customerDuplicateScreen.run")
     if error:
         return error
     job = AdminToolJob.objects.filter(
@@ -229,10 +232,6 @@ def customer_duplicate_screen_job_download(request, job_id: int):
     ).first()
     if not job:
         return JsonResponse({"detail": "任务不存在"}, status=404)
-    if not _has_permission(user, "user.manage") and job.created_by_user_id != str(
-        (user or {}).get("id") or ""
-    ):
-        return JsonResponse({"detail": "无权下载该结果"}, status=403)
     stats = job.stats_json if isinstance(job.stats_json, dict) else {}
     matched = int(stats.get("matchedRows") or 0)
     if job.status != AdminToolJob.STATUS_SUCCESS or not job.result_file or matched <= 0:
