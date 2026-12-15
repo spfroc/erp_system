@@ -501,14 +501,15 @@ OFFICIAL_SEO_DEFAULTS: dict[str, dict[str, Any]] = {
         ),
     },
     "qinghuicai": {
-        "seoTitle": "青慧采入驻代办 | 青慧采代运营 | 青岛政企阳光采购平台 | 项目商机服务",
+        "seoTitle": "青慧采入驻代办_青慧采代入驻代运营｜青岛政企阳光采购平台｜商机寻源_供应链赋能｜壹采",
         "seoDescription": (
-            "青慧采是青岛市政府与京东共建的阳光采购平台。提供青慧采入驻代办、青慧采代运营、青慧采项目商机推送服务，"
-            "面向青岛行政事业单位及国企，一站式解决小额零星采购入驻及运营难题。"
+            "壹采｜E采更易采。专注青岛政企阳光采购平台青慧采，提供青慧采代入驻与代运营、商机寻源及采购深度分析、供应链赋能。"
+            "不设注册资本和成立年限门槛，一般纳税人、小规模纳税人及个体工商户均可申请。"
         ),
         "seoKeywords": (
-            "青慧采,青慧采入驻代办,青慧采代运营,青慧采项目商机,青岛政企阳光采购平台,青岛政府采购,"
-            "青岛国企采购,京东政企采购,青岛办公用品采购,小额零星采购,青岛国易采购"
+            "青慧采,青慧采入驻代办,青慧采代入驻,青慧采代运营,青慧采入驻材料,青慧采入驻条件,青慧采保证金,"
+            "青慧采交易服务费,青岛政企阳光采购平台,青岛政府采购,青岛国企采购,青岛小额零星采购,京东政企采购,"
+            "青慧采项目商机,商机寻源,采购深度分析,供应链赋能,壹采,E采更易采"
         ),
         "ogImageUrl": "https://www.qinghuicai.cn/image/logo.png",
         "robotsTxt": "User-agent: *\nAllow: /\n\nSitemap: https://www.qinghuicai.cn/sitemap.xml",
@@ -586,13 +587,17 @@ _QHC_FOOTER = {
         {"name": "山东省政府采购信息公开平台", "url": "https://www.ccgp-shandong.gov.cn/xxgk"},
     ],
     "services": [
-        {"title": "平台介绍", "contentHtml": "", "url": "#intro"},
+        {"title": "青慧采平台介绍", "contentHtml": "", "url": "#intro"},
+        {"title": "最新商机", "contentHtml": "", "url": "#opportunity"},
+        {"title": "三大服务", "contentHtml": "", "url": "#services"},
+        {"title": "四类规则护航", "contentHtml": "", "url": "#rules"},
+        {"title": "平台价值", "contentHtml": "", "url": "#corevalue"},
+        {"title": "供应链赋能", "contentHtml": "", "url": "#supply"},
         {"title": "入驻条件", "contentHtml": "", "url": "#conditions"},
         {"title": "入驻流程", "contentHtml": "", "url": "#process"},
-        {"title": "服务内容", "contentHtml": "", "url": "#services"},
-        {"title": "入驻代办/代运营", "contentHtml": "", "url": "#agency-service"},
+        {"title": "常见问题", "contentHtml": "", "url": "#faq"},
     ],
-    "keywords": "青慧采 | 青慧采入驻代办 | 青慧采代运营 | 青慧采项目商机 | 青岛政企阳光采购平台 | 青岛政府采购 | 青岛国企采购 | 京东政企合作 | 小额零星采购",
+    "keywords": "青慧采 | 青慧采入驻代办 | 青慧采代入驻 | 青慧采代运营 | 青岛政企阳光采购平台 | 青岛政府采购 | 青岛国企采购 | 青慧采项目商机 | 商机寻源 | 采购深度分析 | 供应链赋能 | 壹采 | E采更易采",
 }
 
 _QHC_BEIAN = {
@@ -663,8 +668,11 @@ SITE_SEEDS = [
         "companyName": "壹采（山东）数字科技有限公司",
         "phone": "0531-86099058",
         "email": "Wangyunlei@yizhichan.co",
-        "address": "山东济南市历下区恒联广场B座409",
-        "contact": {**_YICAI_CONTACT},
+        "address": "山东省济南市历下区花园东路2597号联恒广场B座4楼5A09",
+        "contact": {
+            **_YICAI_CONTACT,
+            "address": "山东省济南市历下区花园东路2597号联恒广场B座4楼5A09",
+        },
         # 青慧采首页无「常见行业」区块，保持空列表。
         "industries": [],
         "inquiryPlatforms": [{"label": "青慧采", "value": "青慧采"}],

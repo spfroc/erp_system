@@ -80,19 +80,20 @@ function submitConsultation(values, options) {
     var errorCallback = options.onError || options.errorCallback;
 
     var payload = buildLegacyPayload(values);
+    var silent = !!options.silent;
     if (!payload.enterprise_name || !payload.phone) {
-        alert('请填写公司名称和电话。');
+        if (!silent) alert('请填写公司名称和电话。');
         if (errorCallback) errorCallback({ message: 'missing required fields' });
         return Promise.resolve();
     }
 
     return submitLegacyInquiry(values, legacyApiUrl).then(function (result) {
         if (result.ok) {
-            alert(SUCCESS_MESSAGE);
+            if (!silent) alert(SUCCESS_MESSAGE);
             if (successCallback) successCallback(result);
         } else {
             var msg = result.error || '提交失败，请稍后重试。';
-            alert('提交失败: ' + (typeof msg === 'string' ? msg : (msg.message || '请稍后重试')));
+            if (!silent) alert('提交失败: ' + (typeof msg === 'string' ? msg : (msg.message || '请稍后重试')));
             if (errorCallback) errorCallback(result);
         }
         return result;

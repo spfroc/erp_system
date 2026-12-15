@@ -339,6 +339,8 @@ function applyServerBrandStyle(html) {
 
 export function injectHomeConfigIntoHtml(html, homeConfig) {
   if (!html || !homeConfig) return html;
+  // 青慧采首页已改为整页静态稿，后台联系方式/页脚配置不再覆盖正文。
+  if (/data-static-home\s*=\s*["']1["']/.test(html)) return html;
   let next = applyServerContactHtml(html, homeConfig);
   next = applyServerBrandHtml(next, homeConfig);
   next = applyServerBrandStyle(next);
