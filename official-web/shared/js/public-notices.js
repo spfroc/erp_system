@@ -1338,7 +1338,9 @@
       "</div>" +
       renderDetailContent(detail, loggedIn) +
       '<div class="detail-actions">' +
-      '<a class="btn secondary" href="/notices">返回壹采寻源</a>' +
+      '<a class="btn secondary" href="/notices">返回' +
+      (location.hostname.indexOf("qinghuicai.cn") >= 0 ? "商机寻源" : "壹采寻源") +
+      "</a>" +
       (loggedIn && sourceUrl
         ? '<a class="btn" href="' +
           escapeHtml(sourceUrl) +

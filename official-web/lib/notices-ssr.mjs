@@ -174,7 +174,11 @@ function maskSensitive(value) {
   return `${text.slice(0, 1)}***`;
 }
 
-function renderDetailArticle(item, { masked = true } = {}) {
+function sourcingName(siteKey) {
+  return siteKey === "qinghuicai" ? "商机寻源" : "壹采寻源";
+}
+
+function renderDetailArticle(item, { masked = true, sourcingLabel = "壹采寻源" } = {}) {
   // SSR 默认按未登录遮蔽关键字段，避免闪出明文后再被客户端打码
   const buyer = masked ? maskSensitive(item.department || item.buyerName || "—") : item.department || item.buyerName || "—";
   const project = masked
@@ -211,7 +215,7 @@ function renderDetailArticle(item, { masked = true } = {}) {
         ? `<div class="detail-content">${escapeHtml(item.content)}</div>`
         : "") +
     '<div class="detail-actions">' +
-    '<a class="btn secondary" href="/notices">返回壹采寻源</a>' +
+    `<a class="btn secondary" href="/notices">返回${escapeHtml(sourcingLabel)}</a>` +
     (masked
       ? '<a class="btn" href="/portal/?from=site">登录后查看全文与附件</a>'
       : item.detailUrl || item.sourceUrl
@@ -275,22 +279,23 @@ export async function renderNoticeListPage({ req, siteKey, shellHtml, query }) {
   }
 
   const items = payload.items || [];
+  const sourcingLabel = sourcingName(siteKey);
   const title =
     kind && kind !== "全部"
-      ? `${kind} | 壹采寻源 | ${seo.siteName}`
+      ? `${kind} | ${sourcingLabel} | ${seo.siteName}`
       : search
-        ? `搜索「${search}」| 壹采寻源 | ${seo.siteName}`
-        : `壹采寻源 | 商机大厅 公告大厅 采购意向 | ${seo.siteName}`;
+        ? `搜索「${search}」| ${sourcingLabel} | ${seo.siteName}`
+        : `${sourcingLabel} | 商机大厅 公告大厅 采购意向 | ${seo.siteName}`;
   const description = truncateText(
     search
-      ? `${seo.brand}壹采寻源搜索：${search}`
+      ? `${seo.brand}${sourcingLabel}搜索：${search}`
       : items.length
         ? `${seo.description} 最新：${items.map((item) => item.title).filter(Boolean).slice(0, 3).join("；")}`
-        : `${seo.description} 壹采寻源汇聚商机大厅、公告大厅与采购意向。`,
+        : `${seo.description} ${sourcingLabel}汇聚商机大厅、公告大厅与采购意向。`,
   );
   const canonical = absoluteUrl(origin, listUrl({ page, kind, search }));
   const keywords = splitSeoKeywords(
-    "壹采寻源",
+    sourcingLabel,
     "商机大厅",
     "公告大厅",
     "采购意向",
@@ -413,7 +418,8 @@ export async function renderNoticeDetailPage({ req, siteKey, shellHtml, id }) {
     return { status: 404, html, canonical };
   }
 
-  const title = `${item.title || "公告详情"} | 壹采寻源 | ${seo.brand}`;
+  const sourcingLabel = sourcingName(siteKey);
+  const title = `${item.title || "公告详情"} | ${sourcingLabel} | ${seo.brand}`;
   const platform = item.siteLabel || item.publisher || seo.brand || "";
   const noticeKind = item.noticeKind || "采购公告";
   const buyer = item.department || item.buyerName || "";
@@ -458,7 +464,7 @@ export async function renderNoticeDetailPage({ req, siteKey, shellHtml, id }) {
   html = html.replace(/<section class="page-hero">[\s\S]*?<\/section>/i, (block) =>
     block.replace(/<h1>\s*公告详情\s*<\/h1>/i, "<p class=\"hero-kicker\">公告详情</p>"),
   );
-  html = replaceInnerById(html, "notice-detail", renderDetailArticle(item, { masked: true }));
+  html = replaceInnerById(html, "notice-detail", renderDetailArticle(item, { masked: true, sourcingLabel }));
   html = html.replace(
     /(<article[^>]*\bid=["']notice-detail["'][^>]*)(>)/i,
     (_, open, gt) => `${open}${/\bdata-ssr-ready=/.test(open) ? "" : ' data-ssr-ready="1"'}${gt}`,
