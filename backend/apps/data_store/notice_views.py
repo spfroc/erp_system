@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.core.cache import cache
-from django.db import ProgrammingError
+from django.db import ProgrammingError, connection
 from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.http import JsonResponse
 from django.utils import timezone
@@ -1141,6 +1141,151 @@ def _raw_ids_for_kind(notice_kind: str, site_id: str) -> Q:
     if not kind or kind == "全部":
         return Q()
     return _raw_ids_for_kinds([kind], site_id)
+
+
+_SITE_TYPE_PUBLISH_INDEX = "idx_raw_site_type_publish"
+_INDEX_EXISTS_OK: set[tuple[str, str]] = set()
+
+
+def _notice_mysql_index_exists(table: str, index_name: str) -> bool:
+    """只缓存命中。索引刚建好时，下一次请求就能用上，不必等进程重启。"""
+    key = (table, index_name)
+    if key in _INDEX_EXISTS_OK:
+        return True
+    if connection.vendor != "mysql":
+        return False
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM information_schema.statistics "
+                "WHERE table_schema = DATABASE() AND table_name = %s AND index_name = %s "
+                "LIMIT 1",
+                [table, index_name],
+            )
+            exists = cursor.fetchone() is not None
+    except ProgrammingError:
+        return False
+    if exists:
+        _INDEX_EXISTS_OK.add(key)
+    return exists
+
+
+def _mapped_q_adds_rows(part: Q) -> bool:
+    """映射未命中时是空 Q 或 pk__in=[]，不会增加行。"""
+    if not part:
+        return False
+    children = list(getattr(part, "children", []) or [])
+    if len(children) == 1 and isinstance(children[0], tuple):
+        key, value = children[0]
+        if key in {"pk__in", "id__in"} and not value:
+            return False
+    return True
+
+
+def _site_type_codes_for_kinds(kinds: list[str], site_id: str) -> list[str] | None:
+    """站点内置 notice_type 能覆盖时返回代码。
+
+    需要 auction_type 映射 OR 或 parsed 兜底时返回 None，避免漏行。
+    本站没有的类型（映射为空）直接忽略，与现有 SQL 把空 IN 优化掉一致。
+    """
+    sid = (site_id or "").strip()
+    mapping = NOTICE_TYPE_LABELS.get(sid) or {}
+    if not sid or not kinds or not mapping:
+        return None
+    codes: list[str] = []
+    seen: set[str] = set()
+    for kind in kinds:
+        hit = [code for code, label in mapping.items() if label == kind]
+        if hit:
+            for code in hit:
+                if code not in seen:
+                    seen.add(code)
+                    codes.append(code)
+            continue
+        if _mapped_q_adds_rows(q_for_mapped_category(kind, sid)):
+            return None
+    return codes or None
+
+
+def _try_site_type_publish_page(
+    *,
+    page: int,
+    page_size: int,
+    site_id: str,
+    site_ids: list[str] | None,
+    kinds: list[str],
+    publish_date_from: str,
+    publish_date_to: str,
+    sort: str,
+    blocked: bool,
+) -> dict | None:
+    """站点 + 类型 + 发布日：走 (site_id, notice_type, publish_time) 覆盖计数。
+
+    现有 (site_id, publish_time) 还要回 30GB 级大表过滤 notice_type，COUNT 会超过网关超时。
+    """
+    if blocked or not site_id or not kinds:
+        return None
+    if site_ids is not None and site_id not in site_ids:
+        return None
+    key = str(sort or "").strip()
+    if key in {"publishTime", "publish_time", "publishAsc"}:
+        descending = False
+    elif key in {"", "-publishTime", "-publish_time", "publishDesc"}:
+        descending = True
+    else:
+        return None
+    codes = _site_type_codes_for_kinds(kinds, site_id)
+    if not codes or not _notice_mysql_index_exists("notice_raw", _SITE_TYPE_PUBLISH_INDEX):
+        return None
+
+    lo, hi = _range_bound_strings(_parse_filter_ymd(publish_date_from), _parse_filter_ymd(publish_date_to))
+    where = "site_id=%s AND notice_type IN (" + ", ".join(["%s"] * len(codes)) + ")"
+    params: list = [site_id, *codes]
+    if lo:
+        where += " AND publish_time>=%s"
+        params.append(lo)
+    if hi:
+        where += " AND publish_time<%s"
+        params.append(hi)
+    force = f" FORCE INDEX (`{_SITE_TYPE_PUBLISH_INDEX}`)"
+    count_sql = f"SELECT COUNT(*) FROM notice_raw{force} WHERE {where}"
+    count_params = list(params)
+
+    def _count() -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(count_sql, count_params)
+            row = cursor.fetchone()
+        return int(row[0] if row else 0)
+
+    cache_key = "typepub|" + "|".join(
+        [site_id, ",".join(codes), lo or "", hi or ""]
+    )
+    total = _cached_filtered_total(cache_key, _count)
+    page_no, start, count = _notice_page_window(page, page_size, total)
+    if count <= 0:
+        return {"page": page_no, "total": total, "rows": []}
+
+    use_reverse = start > max(0, total - start - count)
+    effective_desc = (not descending) if use_reverse else descending
+    offset = (total - start - count) if use_reverse else start
+    direction = "DESC" if effective_desc else "ASC"
+    order = f"publish_time {direction}, id {direction}"
+    page_sql = (
+        f"SELECT id FROM notice_raw{force} WHERE {where} "
+        f"ORDER BY {order} LIMIT %s OFFSET %s"
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(page_sql, params + [count, offset])
+        ids = [int(row[0]) for row in cursor.fetchall()]
+    if use_reverse:
+        ids.reverse()
+    if not ids:
+        return {"page": page_no, "total": total, "rows": []}
+    fetched = {
+        row.id: row
+        for row in NoticeRaw.objects.filter(id__in=ids).only(*_LIST_RAW_ONLY)
+    }
+    return {"page": page_no, "total": total, "rows": [fetched[i] for i in ids if i in fetched]}
 
 
 def _notice_kind_options(site_id: str) -> list[str]:
@@ -2361,6 +2506,46 @@ def query_crawled_notices(
     if budget_q is not None:
         qs = qs.filter(budget_q)
     has_budget = budget_lo is not None or budget_hi is not None
+    fast_page = _try_site_type_publish_page(
+        page=page,
+        page_size=page_size,
+        site_id=site_id,
+        site_ids=site_ids,
+        kinds=kinds,
+        publish_date_from=publish_date_from,
+        publish_date_to=publish_date_to,
+        sort=sort,
+        blocked=bool(
+            excluded
+            or mode
+            or region
+            or buyer
+            or code
+            or pname
+            or supplier
+            or goods
+            or keyword
+            or progress_targets
+            or has_budget
+            or start_date_from
+            or start_date_to
+            or end_date_from
+            or end_date_to
+        ),
+    )
+    if fast_page is not None:
+        rows = fast_page["rows"]
+        parsed_map = _load_parsed_map([row.id for row in rows])
+        items = _attach_result_tags(
+            [_serialize_list_item(row, parsed_map.get(row.id)) for row in rows]
+        )
+        return {
+            "items": items,
+            "total": fast_page["total"],
+            "page": fast_page["page"],
+            "page_size": page_size,
+            "project_code": code or "",
+        }
     has_filter = bool(
         site_id
         or kinds

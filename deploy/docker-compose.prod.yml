@@ -124,7 +124,12 @@ services:
       - traefik.enable=true
       - traefik.docker.network=prod.host
       # priority 高于历史安全快照容器，避免抢走 preview / 门户流量
-      - traefik.http.routers.yzc-official.rule=Host(`preview.qlyc.co`) || Host(`yizhichan.qlyc.co`) || Host(`preview.yizhichan.co`) || Host(`preview.qinghuicai.cn`)
+      - traefik.http.routers.yzc-official.rule=Host(`preview.qlyc.co`) || Host(`yizhichan.qlyc.co`) || Host(`preview.yizhichan.co`)
+      - traefik.http.routers.yzc-official-qhc2.rule=Host(`qinghuicai.cn`) || Host(`www.qinghuicai.cn`)
+      - traefik.http.routers.yzc-official-qhc2.priority=20000
+      - traefik.http.routers.yzc-official-qhc2.entrypoints=websecure
+      - traefik.http.routers.yzc-official-qhc2.tls.certresolver=letsencrypt
+      - traefik.http.routers.yzc-official-qhc2.service=yzc-official
       - traefik.http.routers.yzc-official.priority=20000
       - traefik.http.routers.yzc-official.entrypoints=websecure
       - traefik.http.routers.yzc-official.tls.certresolver=letsencrypt

@@ -1,1835 +1,1486 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-static-home="1">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>泉E采 | 济南泉e采阳光采购平台 | 济南市政府采购平台 | 济南办公用品采购</title>
-    <meta name="description" content="泉E采是济南市政府与京东合作新启用的济南市政府采购平台，为济南供应商提供办公用品、办公耗材、生活类用品等分散类产品的采购服务。">
-    <meta name="keywords" content="泉E采,泉易采,济南泉e采阳光采购平台,齐鲁云采,山东省政府采购网上商城,济南市政府采购网上商城,济南政府采购,济南办公用品采购,济南办公耗材">
-    <meta name="geo.region" content="CN-SD" />
-    <meta name="geo.placename" content="济南市" />
-    <meta name="geo.position" content="36.6512;117.12" />
-    <meta name="ICBM" content="36.6512, 117.12" />
-	<!-- JSON-LD 结构化数据 -->
-	<script type="application/ld+json">
-	{
-	  "@context": "https://schema.org",
-	  "@type": "Organization",
-	  "name": "泉E采 - 济南泉e采阳光采购平台",
-	  "alternateName": ["泉易采", "济南市政府采购平台"],
-	  "url": "https://www.qlyc.co",
-	  "logo": "https://www.qlyc.co/image/logo.png",
-	  "description": "泉E采是济南市政府与京东合作新启用的济南市政府采购平台，为济南供应商提供办公用品、办公耗材、生活类用品等分散类产品的采购服务",
-	  "address": {
-		"@type": "PostalAddress",
-		"streetAddress": "历下区恒联广场B座409",
-		"addressLocality": "济南市",
-		"addressRegion": "山东省",
-		"postalCode": "250000",
-		"addressCountry": "CN"
-	  },
-	  "geo": {
-		"@type": "GeoCoordinates",
-		"latitude": 36.6512,
-		"longitude": 117.12
-	  },
-	  "telephone": "0531-86099058",
-	  "email": "Wangyunlei@yizhichan.co",
-	  "sameAs": [
-		"https://weibo.com/quanecai",
-		"https://www.linkedin.com/company/quanecai"
-	  ],
-	  "areaServed": "济南市",
-	  "serviceArea": {
-		"@type": "GeoCircle",
-		"geoMidpoint": {
-		  "@type": "GeoCoordinates",
-		  "latitude": 36.6512,
-		  "longitude": 117.12
-		},
-		"geoRadius": "50000"
-	  },
-	  "foundingDate": "2023",
-	  "founder": {
-		"@type": "Organization",
-		"name": "壹采（山东）数字科技有限公司"
-	  },
-	  "numberOfEmployees": "10-50",
-	  "keywords": "泉E采,泉易采,济南泉e采阳光采购平台,齐鲁云采,山东省政府采购网上商城,济南市政府采购网上商城,济南政府采购,济南办公用品采购",
-	  "knowsAbout": ["政府采购平台", "办公用品采购", "企业入驻服务", "京东POP店铺"],
-	  "makesOffer": {
-		"@type": "Offer",
-		"itemOffered": {
-		  "@type": "Service",
-		  "name": "泉E采平台入驻服务",
-		  "description": "提供泉E采平台全流程入驻服务，包括获取京东邀请码、店铺注册、商品上架等"
-		}
-	  }
-	}
-	</script>
-
-	<!-- 其他SEO优化建议 -->
-	<!--
-	1. 在页面内容中自然地包含关键词：泉E采、济南政府采购、办公用品采购等
-	2. 确保所有图片都有alt属性，描述图片内容
-	3. 使用语义化HTML标签（header, section, article, footer等）
-	4. 确保页面加载速度快，压缩图片和代码
-	5. 建立内部链接结构，链接到相关页面
-	6. 创建sitemap.xml和robots.txt文件
-	7. 在社交媒体上分享网站内容
-	8. 获取高质量的外部链接
-	9. 确保网站在移动设备上友好
-	10. 使用HTTPS安全协议
-	11. 定期更新网站内容
-	12. 监控网站分析数据，了解用户行为
-	-->
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <style>
-        :root {
-            --primary-blue: #1a5fb4;
-            --secondary-blue: #2d7bd4;
-            --light-blue: #e6f2ff;
-            --dark-blue: #0d4a9c;
-            --accent-color: #ff6b35;
-            --text-color: #333;
-            --light-gray: #f8f9fa;
-            --border-color: #ddd;
-            --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-        }
-
-        body {
-            color: var(--text-color);
-            line-height: 1.6;
-            background-color: #fff;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 20px;
-        }
-
-        /* 侧边联系栏 */
-        .side-contact-bar {
-            position: fixed;
-            right: 20px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: var(--primary-blue);
-            border-radius: 10px;
-            padding: 15px 10px;
-            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
-            z-index: 101;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            transition: all 0.3s;
-        }
-
-        .side-contact-bar.collapsed {
-            right: -70px;
-        }
-
-        .side-contact-toggle {
-            position: absolute;
-            left: -40px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: var(--primary-blue);
-            color: white;
-            width: 40px;
-            height: 40px;
-            border-radius: 5px 0 0 5px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: -3px 0 10px rgba(0, 0, 0, 0.1);
-        }
-
-        .side-contact-toggle i {
-            transition: transform 0.3s;
-        }
-
-        .side-contact-bar.collapsed .side-contact-toggle i {
-            transform: rotate(180deg);
-        }
-
-        .contact-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-bottom: 20px;
-            color: white;
-            text-decoration: none;
-            transition: all 0.3s;
-            padding: 10px 5px;
-            border-radius: 5px;
-            width: 100%;
-        }
-
-        .contact-item:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .contact-item:last-child {
-            margin-bottom: 0;
-        }
-
-        .contact-icon {
-            font-size: 1.5rem;
-            margin-bottom: 8px;
-            color: var(--accent-color);
-        }
-
-        .contact-text {
-            font-size: 0.8rem;
-            text-align: center;
-            line-height: 1.2;
-        }
-
-        .contact-label {
-            font-size: 0.7rem;
-            opacity: 0.8;
-            margin-top: 3px;
-        }
-
-        .wechat-qr-side {
-            position: absolute;
-            left: -180px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: white;
-            padding: 15px;
-            border-radius: 8px;
-            box-shadow: var(--shadow);
-            display: none;
-            z-index: 100;
-            width: 160px;
-            text-align: center;
-        }
-
-        .wechat-contact-side:hover .wechat-qr-side {
-            display: block;
-        }
-
-        .wechat-qr-side img {
-            width: 130px;
-            height: 130px;
-            display: block;
-            margin: 0 auto 10px;
-        }
-
-        .wechat-qr-side p {
-            color: var(--text-color);
-            font-size: 0.8rem;
-            margin: 0;
-        }
-
-        /* 加载进度条 */
-        #loading-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            height: 3px;
-            background: var(--accent-color);
-            width: 0%;
-            z-index: 9999;
-            transition: width 0.4s;
-        }
-
-        /* 返回顶部按钮 */
-        #back-to-top {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            background: var(--primary-blue);
-            color: white;
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            opacity: 0;
-            transition: all 0.3s;
-            z-index: 99;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        }
-
-        #back-to-top.visible {
-            opacity: 1;
-        }
-
-        #back-to-top:hover {
-            background: var(--dark-blue);
-            transform: translateY(-3px);
-        }
-
-        /* 头部样式 */
-        header {
-            background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
-            color: white;
-            padding: 40px 0;
-            text-align: center;
-            position: relative;
-            overflow: hidden;
-        }
-
-        header::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxkZWZzPjxwYXR0ZXJuIGlkPSJwYXR0ZXJuIiB4PSIwIiB5PSIwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHBhdHRlcm5UcmFuc2Zvcm09InJvdGF0ZSg0NSkiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgZmlsbD0icmdiYSgyNTUsMjU1LDI1NSwwLjA1KSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3QgZmlsbD0idXJsKCNwYXR0ZXJuKSIgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIvPjwvc3ZnPg==');
-        }
-
-        .logo-area {
-            position: relative;
-            z-index: 2;
-        }
-
-        .logo {
-            font-size: 3rem;
-            font-weight: bold;
-            margin-bottom: 10px;
-            display: inline-block;
-            background: rgba(255, 255, 255, 0.1);
-            padding: 10px 30px;
-            border-radius: 10px;
-            backdrop-filter: blur(5px);
-        }
-
-        .subtitle {
-            font-size: 1.3rem;
-            opacity: 0.9;
-            margin-bottom: 20px;
-        }
-
-        .header-stats {
-            display: flex;
-            justify-content: center;
-            gap: 40px;
-            margin-top: 30px;
-            flex-wrap: wrap;
-        }
-
-        .stat-item {
-            text-align: center;
-        }
-
-        .stat-number {
-            font-size: 2.5rem;
-            font-weight: bold;
-            margin-bottom: 5px;
-        }
-
-        .stat-label {
-            font-size: 0.9rem;
-            opacity: 0.8;
-        }
-
-        .header-cta {
-            display: inline-block;
-            background-color: var(--accent-color);
-            color: white;
-            padding: 12px 30px;
-            border-radius: 50px;
-            text-decoration: none;
-            font-weight: bold;
-            margin-top: 20px;
-            transition: all 0.3s;
-            box-shadow: 0 4px 10px rgba(255, 107, 53, 0.3);
-        }
-
-        .header-cta:hover {
-            background-color: #e55a2b;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 15px rgba(255, 107, 53, 0.4);
-        }
-
-        /* 导航样式 */
-        nav {
-            background-color: white;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            position: sticky;
-            top: 0;
-            z-index: 100;
-        }
-
-        .nav-container {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 15px 0;
-        }
-
-        .nav-logo {
-            font-size: 1.5rem;
-            font-weight: bold;
-            color: var(--primary-blue);
-        }
-
-        .nav-menu {
-            display: flex;
-            list-style: none;
-        }
-
-        .nav-item {
-            margin-left: 30px;
-        }
-
-        .nav-link {
-            color: var(--text-color);
-            text-decoration: none;
-            font-weight: 500;
-            transition: all 0.3s;
-            padding: 5px 0;
-            position: relative;
-        }
-
-        .nav-link:hover {
-            color: var(--primary-blue);
-        }
-
-        .nav-link::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 0;
-            height: 2px;
-            background-color: var(--primary-blue);
-            transition: width 0.3s;
-        }
-
-        .nav-link:hover::after {
-            width: 100%;
-        }
-
-        /* 主要内容区样式 */
-        section {
-            padding: 80px 0;
-        }
-
-        .section-header {
-            text-align: center;
-            margin-bottom: 60px;
-        }
-
-        .section-title {
-            font-size: 2.2rem;
-            color: var(--primary-blue);
-            margin-bottom: 15px;
-            position: relative;
-            display: inline-block;
-        }
-
-        .section-title::after {
-            content: '';
-            display: block;
-            width: 80px;
-            height: 4px;
-            background-color: var(--accent-color);
-            margin: 15px auto;
-            border-radius: 2px;
-        }
-
-        .section-subtitle {
-            font-size: 1.1rem;
-            color: #666;
-            max-width: 700px;
-            margin: 0 auto;
-        }
-
-        /* 卡片样式 */
-        .card {
-            background-color: white;
-            border-radius: 10px;
-            box-shadow: var(--shadow);
-            padding: 30px;
-            margin-bottom: 30px;
-            transition: transform 0.3s;
-        }
-
-        .card:hover {
-            transform: translateY(-5px);
-        }
-
-        .card-icon {
-            width: 70px;
-            height: 70px;
-            background-color: var(--light-blue);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 20px;
-            color: var(--primary-blue);
-            font-size: 1.8rem;
-        }
-
-        .card-title {
-            font-size: 1.4rem;
-            margin-bottom: 15px;
-            color: var(--primary-blue);
-        }
-
-        /* 平台介绍部分 */
-        .platform-intro {
-            background-color: var(--light-gray);
-        }
-
-        .intro-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-        }
-
-        .comparison-table {
-            background-color: white;
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: var(--shadow);
-            margin-top: 40px;
-        }
-
-        .table-header {
-            background-color: var(--primary-blue);
-            color: white;
-            padding: 15px 20px;
-            font-weight: bold;
-        }
-
-        .table-row {
-            display: flex;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .table-row:last-child {
-            border-bottom: none;
-        }
-
-        .table-cell {
-            flex: 1;
-            padding: 15px 20px;
-        }
-
-        .table-cell:first-child {
-            font-weight: bold;
-            background-color: var(--light-blue);
-        }
-
-        /* 平台优势部分 - 优化版 */
-        .advantages-section {
-            background-color: var(--light-gray);
-        }
-
-        .advantages-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 30px;
-        }
-
-        .advantage-card {
-            display: flex;
-            align-items: flex-start;
-            background: white;
-            border-radius: 10px;
-            padding: 30px;
-            box-shadow: var(--shadow);
-            transition: all 0.3s;
-        }
-
-        .advantage-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-        }
-
-        .advantage-icon {
-            flex: 0 0 80px;
-            width: 80px;
-            height: 80px;
-            background-color: var(--light-blue);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 25px;
-            color: var(--primary-blue);
-            font-size: 2rem;
-        }
-
-        .advantage-content {
-            flex: 1;
-        }
-
-        .advantage-title {
-            font-size: 1.4rem;
-            margin-bottom: 10px;
-            color: var(--primary-blue);
-        }
-
-        /* 入驻条件部分 */
-        .conditions-list {
-            list-style: none;
-        }
-
-        .conditions-list li {
-            padding: 15px 0;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            align-items: flex-start;
-        }
-
-        .conditions-list li:last-child {
-            border-bottom: none;
-        }
-
-        .condition-icon {
-            color: var(--accent-color);
-            margin-right: 15px;
-            font-size: 1.2rem;
-            margin-top: 3px;
-        }
-
-        /* 客户见证部分 */
-        .testimonials-section {
-            background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
-            color: white;
-        }
-
-        .testimonials-section .section-title {
-            color: white;
-        }
-
-        .testimonials-section .section-title::after {
-            background-color: var(--accent-color);
-        }
-
-        .testimonials-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-        }
-
-        .testimonial-card {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 30px;
-            border-radius: 10px;
-            backdrop-filter: blur(5px);
-        }
-
-        .testimonial-text {
-            font-style: italic;
-            margin-bottom: 20px;
-        }
-
-        .testimonial-author {
-            display: flex;
-            align-items: center;
-        }
-
-        .author-avatar {
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            background: var(--accent-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 15px;
-            color: white;
-            font-weight: bold;
-        }
-
-        .author-info h4 {
-            margin-bottom: 5px;
-        }
-
-        .author-info p {
-            opacity: 0.8;
-            font-size: 0.9rem;
-        }
-
-        /* 入驻流程部分 - 优化版 */
-        .process-section {
-            background-color: var(--light-gray);
-        }
-
-        .process-container {
-            position: relative;
-            padding: 40px 0;
-        }
-
-        .process-line {
-            position: absolute;
-            top: 50%;
-            left: 5%;
-            right: 5%;
-            height: 4px;
-            background: var(--primary-blue);
-            transform: translateY(-50%);
-            z-index: 1;
-        }
-
-        .process-steps {
-            display: flex;
-            justify-content: space-between;
-            position: relative;
-            z-index: 2;
-        }
-
-        .process-step {
-            flex: 0 0 18%;
-            text-align: center;
-            position: relative;
-        }
-
-        .step-connector {
-            position: absolute;
-            top: 40px;
-            left: -50%;
-            width: 100%;
-            height: 4px;
-            background: var(--primary-blue);
-            z-index: -1;
-        }
-
-        .step-number {
-            width: 80px;
-            height: 80px;
-            background-color: white;
-            color: var(--primary-blue);
-            border: 4px solid var(--primary-blue);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 20px;
-            font-weight: bold;
-            font-size: 1.5rem;
-            box-shadow: 0 4px 10px rgba(26, 95, 180, 0.2);
-            position: relative;
-            z-index: 2;
-        }
-
-        .step-content {
-            background: white;
-            padding: 20px 15px;
-            border-radius: 10px;
-            box-shadow: var(--shadow);
-            min-height: 140px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-
-        .step-title {
-            font-weight: bold;
-            margin-bottom: 10px;
-            color: var(--primary-blue);
-            font-size: 1.1rem;
-        }
-
-        /* 服务部分 */
-        .services-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-        }
-
-        .service-features {
-            list-style: none;
-            margin-top: 15px;
-        }
-
-        .service-features li {
-            padding: 8px 0;
-            display: flex;
-            align-items: flex-start;
-        }
-
-        .feature-icon {
-            color: var(--accent-color);
-            margin-right: 10px;
-            margin-top: 3px;
-        }
-
-        /* FAQ部分 */
-        .faq-section {
-            background-color: var(--light-gray);
-        }
-
-        .faq-container {
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        .faq-item {
-            background: white;
-            margin-bottom: 15px;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: var(--shadow);
-        }
-
-        .faq-question {
-            padding: 20px;
-            font-weight: bold;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            color: var(--primary-blue);
-        }
-
-        .faq-answer {
-            padding: 0 20px;
-            max-height: 0;
-            overflow: hidden;
-            transition: all 0.3s;
-        }
-
-        .faq-item.active .faq-answer {
-            padding: 0 20px 20px;
-            max-height: 500px;
-        }
-
-        .faq-toggle {
-            transition: transform 0.3s;
-        }
-
-        .faq-item.active .faq-toggle {
-            transform: rotate(180deg);
-        }
-
-        /* 联系我们部分 */
-        .contact-section {
-            background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
-            color: white;
-        }
-
-        .contact-section .section-title {
-            color: white;
-        }
-
-        .contact-section .section-title::after {
-            background-color: var(--accent-color);
-        }
-
-        .contact-container {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 40px;
-            align-items: start;
-        }
-
-        .contact-info {
-            background-color: rgba(255, 255, 255, 0.1);
-            padding: 30px;
-            border-radius: 10px;
-            backdrop-filter: blur(5px);
-        }
-
-        .contact-info h3 {
-            margin-bottom: 20px;
-            font-size: 1.5rem;
-            color: var(--accent-color);
-        }
-
-        .contact-item-main {
-            display: flex;
-            align-items: flex-start;
-            margin-bottom: 20px;
-        }
-
-        .contact-icon-main {
-            margin-right: 15px;
-            font-size: 1.2rem;
-            margin-top: 3px;
-            color: var(--accent-color);
-            min-width: 20px;
-        }
-
-        .contact-details {
-            flex: 1;
-        }
-
-        .contact-details h4 {
-            margin-bottom: 5px;
-            font-size: 1.1rem;
-        }
-
-        .contact-details p,
-        .contact-details a {
-            color: white;
-            text-decoration: none;
-        }
-
-        .contact-form {
-            background-color: white;
-            padding: 30px;
-            border-radius: 10px;
-            color: var(--text-color);
-        }
-
-        .contact-form h3 {
-            margin-bottom: 20px;
-            font-size: 1.5rem;
-            color: var(--primary-blue);
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 500;
-        }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 12px 15px;
-            border: 1px solid var(--border-color);
-            border-radius: 5px;
-            font-size: 1rem;
-            transition: border 0.3s;
-        }
-
-        input:focus, select:focus, textarea:focus {
-            border-color: var(--primary-blue);
-            outline: none;
-        }
-
-        .submit-btn {
-            background-color: var(--primary-blue);
-            color: white;
-            border: none;
-            padding: 14px 30px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: bold;
-            transition: all 0.3s;
-            width: 100%;
-        }
-
-        .submit-btn:hover {
-            background-color: var(--dark-blue);
-        }
-
-        /* 地图部分 */
-        .map-container {
-            height: 400px;
-            border-radius: 10px;
-            overflow: hidden;
-            margin-top: 40px;
-            box-shadow: var(--shadow);
-        }
-
-        #location-map {
-            height: 100%;
-            width: 100%;
-        }
-
-        /* 页脚样式 */
-        footer {
-            background-color: #1a1a2e;
-            color: white;
-            padding: 60px 0 30px;
-        }
-
-        .footer-content {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 40px;
-            margin-bottom: 40px;
-        }
-
-        .footer-section h3 {
-            font-size: 1.3rem;
-            margin-bottom: 20px;
-            color: var(--accent-color);
-        }
-
-        .footer-links {
-            list-style: none;
-        }
-
-        .footer-links li {
-            margin-bottom: 10px;
-        }
-
-        .footer-links a {
-            color: #aaa;
-            text-decoration: none;
-            transition: color 0.3s;
-        }
-
-        .footer-links a:hover {
-            color: white;
-        }
-
-        .copyright {
-            text-align: center;
-            padding-top: 30px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            color: #aaa;
-            font-size: 0.9rem;
-        }
-
-        /* 响应式调整 */
-        @media (max-width: 1200px) {
-            .side-contact-bar {
-                right: 10px;
-            }
-        }
-
-        @media (max-width: 992px) {
-            .advantages-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .process-steps {
-                flex-wrap: wrap;
-                justify-content: center;
-            }
-
-            .process-step {
-                flex: 0 0 30%;
-                margin-bottom: 40px;
-            }
-
-            .process-line {
-                display: none;
-            }
-
-            .step-connector {
-                display: none;
-            }
-
-            .header-stats {
-                gap: 20px;
-            }
-
-            .stat-number {
-                font-size: 2rem;
-            }
-
-            .contact-container {
-                grid-template-columns: 1fr;
-                gap: 30px;
-            }
-
-            /* 在平板设备上隐藏侧边联系栏 */
-            .side-contact-bar {
-                display: none;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .nav-menu {
-                display: none;
-            }
-
-            .process-step {
-                flex: 0 0 45%;
-            }
-
-            .section-title {
-                font-size: 1.8rem;
-            }
-
-            .advantage-card {
-                flex-direction: column;
-                text-align: center;
-            }
-
-            .advantage-icon {
-                margin-right: 0;
-                margin-bottom: 20px;
-            }
-
-            .header-stats {
-                flex-direction: column;
-                gap: 15px;
-            }
-        }
-
-        @media (max-width: 576px) {
-            .process-step {
-                flex: 0 0 100%;
-            }
-
-            .logo {
-                font-size: 2.2rem;
-            }
-
-            .section-title {
-                font-size: 1.6rem;
-            }
-
-            .step-number {
-                width: 60px;
-                height: 60px;
-            }
-
-            .contact-info,
-            .contact-form {
-                padding: 20px;
-            }
-
-            .contact-item-main {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .contact-icon-main {
-                margin-bottom: 10px;
-            }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>泉E采入驻代办_泉E采代入驻代运营｜济南泉e采阳光采购平台｜壹采</title>
+  <meta name="description" content="壹采｜E采更易采。专注济南泉e采阳光采购平台（泉E采），济南市与京东合作建立，服务济南市各级行政事业单位、国有企业，采购范围覆盖货物、服务、工程。提供泉E采代入驻与代运营、自营供应链赋能选品、采购商机寻源及采购深度分析。60天账期，保证金1万元。入驻材料含营业执照、法人身份证、银行开户信息、品牌授权、行业资质、经营许可、联系信息。" />
+  <meta name="keywords" content="泉E采,泉易采,泉E采入驻代办,泉E采代入驻,泉E采代运营,泉E采入驻材料,泉E采入驻条件,泉E采保证金1万元,泉E采账期60天,济南泉e采阳光采购平台,济南市政府采购平台,济南市政府采购网上商城,济南政府采购,济南行政事业单位采购,济南国企采购,济南货物采购,济南服务采购,济南工程采购,济南办公用品采购,济南办公耗材,京东邀请码,京麦客户端,京麦店铺注册,京东POP店铺,分散类产品采购,自营供应链赋能选品,采购商机寻源,商机寻源,采购深度分析,供应链赋能,壹采,E采更易采" />
+  <meta name="author" content="壹采（山东）数字科技有限公司" />
+  <meta name="robots" content="index,follow" />
+  <link rel="canonical" href="https://www.qlyc.co/e-index.html" />
+
+  <meta name="geo.region" content="CN-SD" />
+  <meta name="geo.placename" content="济南市" />
+  <meta name="geo.position" content="36.6512;117.12" />
+  <meta name="ICBM" content="36.6512, 117.12" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="泉E采入驻代办_泉E采代入驻代运营｜济南泉e采阳光采购平台｜壹采" />
+  <meta property="og:description" content="壹采｜E采更易采。专注济南泉e采阳光采购平台（泉E采），服务济南市各级行政事业单位、国有企业，采购范围覆盖货物、服务、工程。60天账期，保证金1万元。提供代入驻代运营、自营供应链赋能选品、采购商机寻源。" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:url" content="https://www.qlyc.co/e-index.html" />
+  <meta property="og:site_name" content="壹采" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="泉E采入驻代办_泉E采代入驻代运营｜壹采" />
+  <meta name="twitter:description" content="壹采｜E采更易采。济南泉e采阳光采购平台（泉E采）代入驻代运营、自营供应链赋能选品、采购商机寻源。60天账期，保证金1万元。" />
+
+  <!-- ===== JSON-LD Organization ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "壹采（山东）数字科技有限公司",
+    "alternateName": ["壹采", "壹采科技", "壹采平台", "E采"],
+    "slogan": "E采更易采",
+    "url": "https://www.qlyc.co/e-index.html",
+    "description": "专注济南泉e采阳光采购平台（泉E采），提供泉E采代入驻代运营、自营供应链赋能选品、采购商机寻源及采购深度分析。泉E采由济南市与京东合作建立，服务济南市各级行政事业单位、国有企业，采购范围覆盖货物、服务、工程，60天账期，保证金1万元。",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "花园东路2597号联恒广场B座4楼5A09",
+      "addressLocality": "济南市历下区",
+      "addressRegion": "山东省",
+      "postalCode": "250014",
+      "addressCountry": "CN"
+    },
+    "geo": { "@type": "GeoCoordinates", "latitude": 36.6512, "longitude": 117.12 },
+    "telephone": "0531-86099058",
+    "email": "Wangyunlei@yizhichan.co",
+    "areaServed": "济南市",
+    "serviceArea": {
+      "@type": "GeoCircle",
+      "geoMidpoint": { "@type": "GeoCoordinates", "latitude": 36.6512, "longitude": 117.12 },
+      "geoRadius": "60000"
+    },
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "telephone": "0531-86099058",
+      "contactType": "sales",
+      "areaServed": "CN-SD",
+      "availableLanguage": ["zh-CN"]
+    },
+    "knowsLanguage": ["zh-CN"],
+    "knowsAbout": [
+      "泉E采", "泉易采", "济南泉e采阳光采购平台",
+      "泉E采入驻代办", "泉E采代入驻", "泉E采代运营",
+      "泉E采入驻材料", "泉E采入驻条件", "泉E采保证金1万元", "泉E采账期60天",
+      "济南市政府采购平台", "济南市政府采购网上商城",
+      "济南行政事业单位采购", "济南国企采购",
+      "济南货物采购", "济南服务采购", "济南工程采购",
+      "分散类产品采购", "齐鲁云采", "山东省政府采购网上商城",
+      "京东邀请码", "京麦客户端", "京东POP店铺", "京东规则",
+      "自营供应链赋能选品", "采购商机寻源",
+      "商机寻源", "采购深度分析", "供应链赋能", "政企可授权产品"
+    ],
+    "makesOffer": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "泉E采代入驻与代运营",
+          "description": "京东规则、泉E采平台规则、采购人规则、政企规则全程护航，提供入驻代办、资料预审、京东邀请码与京麦店铺注册衔接、店铺运营、资质维护与合规辅导。保证金1万元。"
+        }
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "自营供应链赋能选品",
+          "description": "提供优质、高利润、可授权的自营选品方案，匹配济南政企采购需求，提升供应商利润率与交付稳定性。"
+        }
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "采购商机寻源及采购深度分析",
+          "description": "济南市政企采购需求提醒、商机匹配、采购单位偏好分析、竞争密度判断、报价与投标可行性简报。"
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- ===== JSON-LD WebSite ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "壹采｜泉E采济南政企采购服务",
+    "alternateName": ["壹采", "E采更易采"],
+    "url": "https://www.qlyc.co/e-index.html",
+    "inLanguage": "zh-CN",
+    "publisher": { "@type": "Organization", "name": "壹采（山东）数字科技有限公司" }
+  }
+  </script>
+
+  <!-- ===== JSON-LD WebPage ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "泉E采入驻代办_泉E采代入驻代运营｜济南泉e采阳光采购平台｜壹采",
+    "url": "https://www.qlyc.co/e-index.html",
+    "inLanguage": "zh-CN",
+    "isPartOf": { "@type": "WebSite", "url": "https://www.qlyc.co/e-index.html" },
+    "about": {
+      "@type": "Thing",
+      "name": "泉E采",
+      "description": "泉E采是济南市与京东合作建立的阳光采购平台，适用济南市自行采购工作，服务对象为济南市各级行政事业单位、国有企业，采购范围覆盖货物、服务、工程，60天账期，保证金1万元。"
+    },
+    "publisher": { "@type": "Organization", "name": "壹采（山东）数字科技有限公司" },
+    "primaryImageOfPage": { "@type": "ImageObject", "url": "https://www.qlyc.co/e-index.htmlimage/og-cover.jpg" }
+  }
+  </script>
+
+  <!-- ===== JSON-LD BreadcrumbList ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://www.qlyc.co/e-index.html" },
+      { "@type": "ListItem", "position": 2, "name": "泉E采平台介绍", "item": "https://www.qlyc.co/e-index.html#intro" },
+      { "@type": "ListItem", "position": 3, "name": "最新商机", "item": "https://www.qlyc.co/e-index.html#opportunity" },
+      { "@type": "ListItem", "position": 4, "name": "平台优势", "item": "https://www.qlyc.co/e-index.html#advantage" },
+      { "@type": "ListItem", "position": 5, "name": "三大核心服务", "item": "https://www.qlyc.co/e-index.html#services" },
+      { "@type": "ListItem", "position": 6, "name": "自营供应链赋能选品", "item": "https://www.qlyc.co/e-index.html#selection" },
+      { "@type": "ListItem", "position": 7, "name": "采购商机寻源", "item": "https://www.qlyc.co/e-index.html#sourcing" },
+      { "@type": "ListItem", "position": 8, "name": "四类规则", "item": "https://www.qlyc.co/e-index.html#rules" },
+      { "@type": "ListItem", "position": 9, "name": "入驻条件", "item": "https://www.qlyc.co/e-index.html#conditions" },
+      { "@type": "ListItem", "position": 10, "name": "入驻流程", "item": "https://www.qlyc.co/e-index.html#process" },
+      { "@type": "ListItem", "position": 11, "name": "客户见证", "item": "https://www.qlyc.co/e-index.html#testimonials" },
+      { "@type": "ListItem", "position": 12, "name": "常见问题", "item": "https://www.qlyc.co/e-index.html#faq" },
+      { "@type": "ListItem", "position": 13, "name": "联系我们", "item": "https://www.qlyc.co/e-index.html#contact" }
+    ]
+  }
+  </script>
+
+  <!-- ===== JSON-LD HowTo：入驻流程 ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "泉E采商城供应商入驻流程",
+    "description": "济南泉e采阳光采购平台（泉E采）供应商入驻全流程8个环节，分入驻准备、平台开通、上线运营三阶段推进，保证金1万元。",
+    "totalTime": "PT3D",
+    "tool": [
+      {"@type": "HowToTool", "name": "营业执照、法人身份证、银行开户信息、品牌授权书、行业资质、经营许可、联系信息等入驻材料"},
+      {"@type": "HowToTool", "name": "泉E采平台招商渠道或客户经理"}
+    ],
+    "step": [
+      { "@type": "HowToStep", "position": 1, "name": "需求诊断", "text": "确认主体类型、经营品类、经营范围，判断是否适合泉E采平台。" },
+      { "@type": "HowToStep", "position": 2, "name": "签订服务协议", "text": "确认服务内容与合作方式，签订服务协议。" },
+      { "@type": "HowToStep", "position": 3, "name": "准备入驻材料", "text": "按平台最新规则整理入驻材料。" },
+      { "@type": "HowToStep", "position": 4, "name": "获取京东邀请码", "text": "审核通过后获取京东邀请码，作为京麦客户端店铺注册入口。" },
+      { "@type": "HowToStep", "position": 5, "name": "店铺注册与配置", "text": "使用邀请码注册京麦客户端账号，完善店铺信息与纳税人信息。" },
+      { "@type": "HowToStep", "position": 6, "name": "缴纳保证金", "text": "按平台要求缴纳店铺保证金1万元。" },
+      { "@type": "HowToStep", "position": 7, "name": "商品上架入泉e采池", "text": "完成类目选择、商品上架，进入泉e采商品池。" },
+      { "@type": "HowToStep", "position": 8, "name": "上线运营", "text": "正式接单，开展履约、售后与规则跟踪。" }
+    ]
+  }
+  </script>
+
+  <!-- ===== JSON-LD FAQPage ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "泉E采是什么平台？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "泉E采（济南泉e采阳光采购平台）是济南市与头部电商京东合作建立的阳光采购平台。凭借京东领先的技术能力、供应链与物流系统等基础设施，整合本地优质供应商。适用济南市自行采购工作，主要包括全市各级行政事业单位集中采购目录以外且未达到分散采购限额标准的货物、服务和工程项目，全市各级国有企业物资采购、服务外包、工程建设等各类采购业务。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "泉E采的服务对象和采购范围是什么？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "服务对象为济南市各级行政事业单位、国有企业。采购范围覆盖货物、服务、工程三大类，适用济南市自行采购工作，包括集中采购目录以外且未达到分散采购限额标准的货物、服务和工程项目，以及国有企业物资采购、服务外包、工程建设等各类采购业务。核心价值是专业、透明、高效的采购服务。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "泉E采入驻需要京东邀请码吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "需要。泉E采依托京东体系，店铺注册环节通过京麦客户端完成，需要平台或招商渠道下发的京东邀请码作为注册入口。壹采的作用是把资料规范、审核补正、邀请码获取与店铺注册逐项衔接起来，减少流程卡顿。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "泉E采入驻需要准备哪些材料？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "一般需准备：营业执照扫描件；法定代表人（负责人）身份证正反面扫描件；银行开户信息（对公账户，用于结算）；品牌授权书或商标注册证，代理品牌需提供完整授权链；行业资质（如工程类、服务类）；经营许可（如货物类医疗、食品、化妆品、烟酒、出版物等对应许可证或备案凭证）；联系信息（电话、邮箱等）。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "泉E采入驻流程有哪些步骤？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "全流程8个环节：需求诊断→签订服务协议→准备入驻材料→获取京东邀请码→店铺注册与配置→缴纳保证金1万元→商品上架入泉e采池→上线运营。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "泉E采的账期和保证金是多少？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "泉E采账期为60天，采购人线上付款，平台按规则结算。保证金为1万元，按平台要求缴纳。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "泉E采和齐鲁云采是什么关系？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "齐鲁云采是山东省政府采购网上商城，泉E采是济南市政府采购平台。两者面向的采购人范围和采购场景不同，可以并行经营，互不冲突。供应商可根据自身品类同时布局多个平台。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "自己入驻和找壹采代办有什么区别？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "自己入驻需要自己盯平台规则更新、材料格式规范、审核补正、京东邀请码与京麦店铺注册衔接，以及后续的商品上架与运营。壹采把材料规范、审核补正、双平台衔接和后续运营逐项对齐，减少反复补交和流程卡顿。"
+        }
+      }
+    ]
+  }
+  </script>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="js/leaflet/leaflet.css?v=20261216a" />
+
+  <style>
+    :root {
+      --primary: #1a5fb4; --primary-2: #2d7bd4; --primary-dark: #0d4a9c;
+      --light-blue: #e6f2ff; --accent: #ff6b35;
+      --text: #333; --muted: #666; --bg: #f8f9fa; --border: #ddd;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.12);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; }
+    html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+    body { color: var(--text); line-height: 1.7; background: #fff; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    button, input, select, textarea { font: inherit; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+    .skip-link { position: absolute; left: 12px; top: -60px; z-index: 999; padding: 10px 14px; border-radius: 8px; background: var(--primary); color: #fff; }
+    .skip-link:focus { top: 12px; }
+
+    /* 侧边联系栏 */
+    .side-contact-bar { position: fixed; right: 20px; top: 50%; transform: translateY(-50%); background: var(--primary); border-radius: 10px; padding: 15px 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.15); z-index: 101; display: flex; flex-direction: column; align-items: center; transition: all 0.3s; }
+    .side-contact-bar.collapsed { right: -70px; }
+    .side-contact-toggle { position: absolute; left: -40px; top: 50%; transform: translateY(-50%); background: var(--primary); color: #fff; width: 40px; height: 40px; border-radius: 5px 0 0 5px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: -3px 0 10px rgba(0,0,0,0.1); }
+    .side-contact-toggle i { transition: transform 0.3s; }
+    .side-contact-bar.collapsed .side-contact-toggle i { transform: rotate(180deg); }
+    .contact-item { display: flex; flex-direction: column; align-items: center; margin-bottom: 18px; color: #fff; text-decoration: none; transition: all 0.3s; padding: 8px 4px; border-radius: 5px; width: 100%; position: relative; }
+    .contact-item:hover { background: rgba(255,255,255,0.1); }
+    .contact-item:last-child { margin-bottom: 0; }
+    .contact-icon { font-size: 1.4rem; margin-bottom: 6px; color: var(--accent); }
+    .contact-text { font-size: 0.78rem; text-align: center; line-height: 1.2; word-break: break-all; }
+    .contact-label { font-size: 0.68rem; opacity: 0.8; margin-top: 2px; }
+    .wechat-qr-side { position: absolute; left: -180px; top: 50%; transform: translateY(-50%); background: #fff; padding: 15px; border-radius: 8px; box-shadow: var(--shadow); display: none; z-index: 100; width: 160px; text-align: center; }
+    .wechat-contact-side:hover .wechat-qr-side { display: block; }
+    .wechat-qr-side img { width: 130px; height: 130px; margin: 0 auto 10px; }
+    .wechat-qr-side p { color: var(--text); font-size: 0.8rem; margin: 0; }
+
+    /* 进度条与返回顶部 */
+    #loading-bar { position: fixed; top: 0; left: 0; height: 3px; background: var(--accent); width: 0%; z-index: 9999; transition: width 0.4s; }
+    #back-to-top { position: fixed; bottom: 30px; right: 30px; background: var(--primary); color: #fff; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: all 0.3s; z-index: 99; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    #back-to-top.visible { opacity: 1; }
+    #back-to-top:hover { background: var(--primary-dark); transform: translateY(-3px); }
+
+    /* 头部 */
+    header { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; padding: 60px 0 50px; text-align: center; position: relative; overflow: hidden; }
+    header::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(45deg, rgba(255,255,255,.04) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,.04) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,.04) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,.04) 75%); background-size: 40px 40px; pointer-events: none; }
+    .logo-area { position: relative; z-index: 2; }
+    .logo { font-size: 3.4rem; font-weight: 800; margin-bottom: 14px; display: inline-block; padding: 10px 34px; border-radius: 14px; background: rgba(255,255,255,0.12); backdrop-filter: blur(6px); letter-spacing: .08em; }
+    .subtitle { font-size: 1.18rem; opacity: 0.95; margin: 0 auto 8px; font-weight: 600; max-width: 960px; line-height: 1.6; padding: 0 8px; }
+    .sub-desc { opacity: 0.86; font-size: 0.94rem; margin: 0 auto; max-width: 960px; line-height: 1.65; padding: 0 8px; }
+    .header-stats { display: flex; justify-content: center; gap: 18px; margin-top: 34px; flex-wrap: wrap; }
+    .stat-item { text-align: center; background: rgba(255,255,255,0.15); padding: 12px 20px; border-radius: 12px; backdrop-filter: blur(4px); min-width: 130px; }
+    .stat-number { font-size: 1.5rem; font-weight: 800; margin-bottom: 4px; line-height: 1.15; }
+    .stat-label { font-size: 0.86rem; opacity: 0.9; }
+    .header-cta { display: inline-block; background: var(--accent); color: #fff; padding: 13px 36px; border-radius: 50px; font-weight: 700; margin-top: 26px; transition: all 0.3s; box-shadow: 0 4px 14px rgba(255,107,53,0.35); font-size: 1rem; }
+    .header-cta:hover { background: #e55a2b; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(255,107,53,0.45); }
+
+    /* 导航 */
+    nav { background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.08); position: sticky; top: 0; z-index: 100; }
+    .nav-container { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; gap: 18px; }
+    .nav-logo { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; flex: 0 0 auto; }
+    .nav-logo-main { font-size: 1.6rem; font-weight: 800; color: var(--primary); letter-spacing: .02em; line-height: 1.1; }
+    .nav-logo-sub { font-size: 0.74rem; font-weight: 600; color: rgba(26,95,180,0.78); letter-spacing: .1em; line-height: 1.1; }
+    .nav-logo-sub .logo-e { color: var(--accent); font-weight: 800; }
+    .nav-menu { display: flex; list-style: none; gap: 1px; flex-wrap: wrap; }
+    .nav-link { color: var(--text); font-weight: 600; font-size: 0.84rem; padding: 7px 7px; border-radius: 6px; transition: all 0.25s; white-space: nowrap; }
+    .nav-link:hover { color: var(--primary); background: var(--light-blue); }
+    .nav-link.strong { color: var(--primary); }
+
+    /* Section */
+    section { padding: 80px 0; }
+    .section-header { text-align: center; margin-bottom: 52px; }
+    .section-title { font-size: 2.2rem; color: var(--primary); margin-bottom: 12px; display: inline-block; position: relative; font-weight: 800; }
+    .section-title::after { content: ''; display: block; width: 80px; height: 4px; background: var(--accent); margin: 14px auto 0; border-radius: 2px; }
+    .section-subtitle { font-size: 1.05rem; color: var(--muted); max-width: 760px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 30px; transition: transform 0.3s; }
+    .card:hover { transform: translateY(-5px); }
+    .card-icon { width: 70px; height: 70px; background: var(--light-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; color: var(--primary); font-size: 1.8rem; }
+    .card-title { font-size: 1.35rem; margin-bottom: 12px; color: var(--primary); }
+
+    /* 小号代办按钮 */
+    .inline-cta-wrap { text-align: center; margin: -22px auto 34px; }
+    .inline-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 24px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: 0.9rem; box-shadow: 0 4px 14px rgba(255,107,53,0.32); transition: all 0.25s; }
+    .inline-cta:hover { background: #e55a2b; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(255,107,53,0.42); }
+    .inline-cta.blue { background: var(--primary); box-shadow: 0 4px 14px rgba(26,95,180,0.3); }
+    .inline-cta.blue:hover { background: var(--primary-dark); }
+
+    /* 平台介绍 */
+    .platform-intro { background: var(--bg); }
+    .intro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+    .intro-card { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 28px 26px; transition: transform 0.3s; }
+    .intro-card:hover { transform: translateY(-4px); }
+    .intro-card .card-icon { margin-bottom: 16px; }
+    .intro-card p { margin: 0; color: #445; font-size: 0.97rem; line-height: 1.75; }
+    .intro-card p strong { color: var(--primary); font-weight: 700; }
+    .stats-highlight { background: var(--light-blue); padding: 38px 24px; margin-top: 34px; border-radius: 14px; }
+    .stats-highlight h3 { text-align: center; color: var(--primary); font-size: 1.3rem; margin: 0 0 6px; }
+    .stats-highlight > p { text-align: center; color: var(--muted); font-size: 0.92rem; margin: 0; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 26px; }
+    .stat-card { background: #fff; padding: 24px 18px; border-radius: 10px; box-shadow: var(--shadow); text-align: center; }
+    .stat-card .stat-number { font-size: 1.8rem; color: var(--primary); font-weight: 800; margin-bottom: 6px; line-height: 1.1; }
+    .stat-card .stat-label { font-size: 0.92rem; color: var(--text); font-weight: 600; }
+    .stat-card .stat-desc { font-size: 0.82rem; color: var(--muted); margin-top: 4px; line-height: 1.55; }
+
+    /* 平台优势 */
+    .advantage-section { background: #fff; }
+    .advantages-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .advantage-card { background: #fff; border-radius: 12px; padding: 30px 26px; text-align: center; box-shadow: var(--shadow); transition: all 0.3s; border: 1px solid #eef4fb; }
+    .advantage-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+    .advantage-icon { width: 76px; height: 76px; background: var(--light-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; color: var(--primary); font-size: 1.9rem; }
+    .advantage-title { font-size: 1.2rem; margin-bottom: 8px; color: var(--primary); }
+    .advantage-card p { color: var(--muted); font-size: 0.93rem; margin: 0; }
+
+    /* 最新商机 */
+    .opportunity-section { background: #fff; }
+    .opp-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .opp-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .opp-filter { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: #445; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+    .opp-filter.active, .opp-filter:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .opp-updated { color: var(--muted); font-size: 0.85rem; }
+    .opp-list { display: grid; gap: 14px; list-style: none; }
+    .opp-item { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; padding: 20px 24px; border-radius: 12px; background: #fff; border: 1px solid #e8eff6; box-shadow: var(--shadow); transition: all 0.25s; }
+    .opp-item:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: rgba(26,95,180,.3); }
+    .opp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .opp-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: .02em; }
+    .status-active { background: rgba(22,163,74,.12); color: #15803d; }
+    .status-upcoming { background: rgba(26,95,180,.12); color: var(--primary); }
+    .status-done { background: rgba(100,116,139,.12); color: #64748b; }
+    .opp-tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: rgba(26,95,180,.08); color: var(--primary); font-size: 0.75rem; font-weight: 700; }
+    .opp-item h3 { margin: 0 0 4px; color: var(--primary); font-size: 1.05rem; line-height: 1.4; }
+    .opp-meta { margin: 0; color: var(--muted); font-size: 0.85rem; }
+    .opp-side { text-align: right; display: grid; gap: 4px; justify-items: end; }
+    .opp-budget { color: var(--primary); font-size: 1.05rem; font-weight: 800; }
+    .opp-deadline { color: var(--muted); font-size: 0.82rem; }
+    .opp-cta { display: inline-block; margin-top: 4px; color: var(--accent); font-size: 0.85rem; font-weight: 800; }
+    .opp-cta-muted { color: var(--muted); font-weight: 600; }
+    .opp-item-done { opacity: .72; }
+    .opp-item-done:hover { opacity: 1; }
+    .opp-more { margin-top: 26px; text-align: center; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .btn-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 22px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--primary); font-weight: 700; font-size: 0.92rem; cursor: pointer; transition: all 0.2s; }
+    .btn-ghost:hover { border-color: var(--primary); background: var(--light-blue); }
+    .btn-ghost.accent { border-color: var(--accent); color: var(--accent); }
+    .btn-ghost.accent:hover { background: rgba(255,107,53,.08); }
+
+    /* 三大核心服务 */
+    .core-services-section { background: var(--bg); }
+    .service-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .service-card { position: relative; display: flex; flex-direction: column; padding: 30px 26px 26px; border-radius: 14px; background: #fff; border: 1px solid #e6eff9; box-shadow: var(--shadow); transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; }
+    .service-card::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 4px; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 14px 14px 0 0; }
+    .service-card:hover { transform: translateY(-5px); border-color: rgba(26,95,180,.28); box-shadow: var(--shadow-lg); }
+    .service-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .service-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(26,95,180,.09), rgba(255,107,53,.12)); color: var(--primary); font-size: 1.35rem; flex: 0 0 auto; }
+    .service-role { font-size: 0.78rem; font-weight: 800; color: #c2410c; background: rgba(255,107,53,.13); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+    .service-card h3 { margin: 0 0 8px; color: var(--primary); font-size: 1.25rem; line-height: 1.35; }
+    .service-card > p { margin: 0 0 16px; color: var(--muted); font-size: 0.93rem; }
+    .service-list { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 8px; }
+    .service-list li { position: relative; padding-left: 20px; color: #445; font-size: 0.9rem; }
+    .service-list li::before { content: ""; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(255,107,53,.15); }
+    .service-meta { margin-top: auto; padding-top: 14px; border-top: 1px dashed #dbe5ef; color: var(--muted); font-size: 0.85rem; }
+    .service-meta strong { color: var(--primary); }
+
+    /* 自营供应链赋能选品 / 采购商机寻源 */
+    .feature-section { background: #fff; }
+    .feature-section.alt { background: var(--bg); }
+    .feature-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; }
+    .feature-wrap.reverse { grid-template-columns: 1fr 1.1fr; }
+    .feature-text .feature-tag { display: inline-block; margin-bottom: 14px; padding: 5px 14px; border-radius: 999px; background: rgba(255,107,53,.12); color: #c2410c; font-size: 0.82rem; font-weight: 800; }
+    .feature-text h3 { font-size: 1.55rem; color: var(--primary); margin: 0 0 14px; font-weight: 800; line-height: 1.35; }
+    .feature-text > p { color: var(--muted); font-size: 0.98rem; margin: 0 0 18px; line-height: 1.75; }
+    .feature-list { list-style: none; display: grid; gap: 10px; margin-bottom: 24px; }
+    .feature-list li { position: relative; padding-left: 26px; color: #445; font-size: 0.93rem; }
+    .feature-list li::before { content: "\f058"; font-family: "Font Awesome 6 Free"; font-weight: 900; position: absolute; left: 0; top: 0; color: var(--primary); font-size: 0.95rem; }
+    .feature-visual { background: linear-gradient(135deg, rgba(26,95,180,.08), rgba(255,107,53,.1)); border-radius: 16px; padding: 30px; box-shadow: var(--shadow); border: 1px solid #e6eff9; }
+    .feature-visual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .fv-item { background: #fff; border-radius: 10px; padding: 18px 14px; text-align: center; box-shadow: var(--shadow); }
+    .fv-item i { font-size: 1.6rem; color: var(--accent); margin-bottom: 8px; }
+    .fv-item strong { display: block; color: var(--primary); font-size: 0.92rem; }
+    .fv-item span { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 3px; }
+
+    /* 四类规则 */
+    .rule-section { background: #fff; }
+    .rule-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .rule-card { padding: 26px 22px; border-radius: 12px; background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); transition: transform 0.25s ease, box-shadow 0.25s ease; }
+    .rule-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+    .rule-tag { display: inline-block; margin-bottom: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(26,95,180,.1); color: var(--primary); font-size: 0.78rem; font-weight: 800; }
+    .rule-card h3 { margin: 0 0 8px; color: var(--primary); font-size: 1.12rem; }
+    .rule-card p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+    .rule-note { margin-top: 24px; padding: 20px 24px; border-radius: 12px; background: var(--light-blue); border-left: 5px solid var(--accent); color: #0b4f4a; font-size: 0.98rem; }
+    .rule-note strong { color: var(--primary); }
+
+    /* 入驻条件 */
+    .conditions-section { background: var(--bg); }
+    .conditions-list { list-style: none; }
+    .conditions-list li { padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; font-size: 0.97rem; }
+    .conditions-list li:last-child { border-bottom: none; }
+    .condition-icon { color: var(--accent); margin-right: 14px; font-size: 1.15rem; margin-top: 3px; }
+    .conditions-list strong { color: var(--primary); }
+
+    /* 入驻流程 */
+    .process-section { background: #fff; }
+    .process-steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .process-step-item { background: #fff; border-radius: 12px; padding: 24px 18px; text-align: center; box-shadow: var(--shadow); transition: transform 0.3s; border: 1px solid #eef4fb; }
+    .process-step-item:hover { transform: translateY(-4px); }
+    .step-num { width: 48px; height: 48px; background: var(--primary); color: #fff; font-size: 1.4rem; font-weight: 800; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; }
+    .process-step-item h4 { color: var(--primary); font-size: 1.02rem; margin-bottom: 6px; }
+    .process-step-item p { color: var(--muted); font-size: 0.88rem; margin: 0; line-height: 1.55; }
+
+    /* 客户见证 */
+    .testimonials-section { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; }
+    .testimonials-section .section-title { color: #fff; }
+    .testimonials-section .section-subtitle { color: rgba(255,255,255,.85); }
+    .testimonials-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .testimonial-card { background: rgba(255,255,255,0.1); padding: 28px 24px; border-radius: 12px; backdrop-filter: blur(5px); }
+    .testimonial-text { font-style: italic; margin-bottom: 18px; font-size: 0.95rem; line-height: 1.7; opacity: 0.95; }
+    .testimonial-author { display: flex; align-items: center; }
+    .author-avatar { width: 46px; height: 46px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; margin-right: 14px; color: #fff; font-weight: 800; flex: 0 0 auto; }
+    .author-info h4 { margin-bottom: 3px; font-size: 0.98rem; }
+    .author-info p { opacity: 0.8; font-size: 0.84rem; margin: 0; }
+
+    /* FAQ */
+    .faq-section { background: var(--bg); }
+    .faq-container { max-width: 860px; margin: 0 auto; }
+    .faq-item { background: #fff; margin-bottom: 14px; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid #eef4fb; }
+    .faq-question { padding: 18px 22px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: var(--primary); font-size: 1rem; gap: 16px; }
+    .faq-answer { padding: 0 22px; max-height: 0; overflow: hidden; transition: all 0.3s; color: var(--muted); font-size: 0.95rem; }
+    .faq-answer p { margin: 0 0 10px; }
+    .faq-answer p:last-child { margin-bottom: 0; }
+    .faq-item.active .faq-answer { padding: 0 22px 20px; max-height: 600px; }
+    .faq-toggle { transition: transform 0.3s; color: var(--accent); flex: 0 0 auto; }
+    .faq-item.active .faq-toggle { transform: rotate(180deg); }
+
+    /* 联系 */
+    .contact-section { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; }
+    .contact-section .section-title { color: #fff; }
+    .contact-section .section-subtitle { color: rgba(255,255,255,.85); }
+    .contact-container { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; }
+    .contact-info { background: rgba(255,255,255,0.1); padding: 30px; border-radius: 12px; backdrop-filter: blur(6px); }
+    .contact-info h3 { margin-bottom: 20px; font-size: 1.4rem; color: var(--accent); }
+    .contact-item-main { display: flex; align-items: flex-start; margin-bottom: 18px; }
+    .contact-icon-main { margin-right: 14px; font-size: 1.15rem; margin-top: 4px; color: var(--accent); min-width: 20px; }
+    .contact-details { flex: 1; }
+    .contact-details h4 { margin-bottom: 4px; font-size: 1rem; }
+    .contact-details p, .contact-details a { color: #fff; }
+    .contact-form { background: #fff; padding: 30px; border-radius: 12px; color: var(--text); box-shadow: var(--shadow-lg); }
+    .contact-form h3 { margin-bottom: 20px; font-size: 1.4rem; color: var(--primary); }
+    .form-group { margin-bottom: 18px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.9rem; color: #445; }
+    input, select, textarea { width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; transition: border 0.25s; background: #fbfdff; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: none; background: #fff; }
+    .submit-btn { background: var(--primary); color: #fff; border: none; padding: 13px 28px; border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: 700; transition: all 0.3s; width: 100%; }
+    .submit-btn:hover { background: var(--primary-dark); }
+    .form-status { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(26,95,180,.09); color: var(--primary); font-size: 0.88rem; font-weight: 700; }
+    .form-status.show { display: block; }
+    .form-status.error { background: rgba(220,38,38,.08); color: #b91c1c; }
+    .map-container { height: 400px; border-radius: 12px; overflow: hidden; margin-top: 34px; box-shadow: var(--shadow-lg); }
+    #location-map { height: 100%; width: 100%; }
+
+    /* 大按钮 */
+    .big-cta-wrap { text-align: center; margin-top: 36px; }
+    .big-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--accent); color: #fff; padding: 16px 48px; border-radius: 50px; font-weight: 800; font-size: 1.08rem; transition: all 0.3s; box-shadow: 0 6px 18px rgba(255,107,53,0.4); }
+    .big-cta:hover { background: #e55a2b; transform: translateY(-2px); box-shadow: 0 10px 24px rgba(255,107,53,0.5); }
+    .big-cta.blue { background: var(--primary); box-shadow: 0 6px 18px rgba(26,95,180,0.35); }
+    .big-cta.blue:hover { background: var(--primary-dark); box-shadow: 0 10px 24px rgba(26,95,180,0.45); }
+
+    /* 页脚 */
+    footer { background: #1a1a2e; color: #fff; padding: 56px 0 28px; }
+    .footer-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 34px; margin-bottom: 34px; }
+    .footer-section h3 { font-size: 1.15rem; margin-bottom: 16px; color: var(--accent); }
+    .footer-links { list-style: none; }
+    .footer-links li { margin-bottom: 9px; font-size: 0.9rem; }
+    .footer-links a { color: #bbb; transition: color 0.3s; }
+    .footer-links a:hover { color: #fff; }
+    .footer-links i { color: var(--accent); margin-right: 6px; }
+    .footer-section p { color: #bbb; font-size: 0.88rem; line-height: 1.85; }
+    .footer-keywords { color: #888; font-size: 0.82rem; line-height: 1.8; }
+    .copyright { text-align: center; padding-top: 26px; border-top: 1px solid rgba(255,255,255,0.1); color: #999; font-size: 0.86rem; }
+    .copyright a { color: #ccc; }
+    .legal-note { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); color: #888; font-size: 0.78rem; line-height: 1.7; }
+
+    /* 响应式 */
+    @media (max-width: 1080px) { .side-contact-bar { display: none; } }
+    @media (max-width: 992px) {
+      .service-grid { grid-template-columns: 1fr; }
+      .rule-grid { grid-template-columns: 1fr 1fr; }
+      .advantages-grid { grid-template-columns: 1fr; }
+      .testimonials-grid { grid-template-columns: 1fr; }
+      .process-steps-grid { grid-template-columns: 1fr 1fr; }
+      .feature-wrap, .feature-wrap.reverse { grid-template-columns: 1fr; }
+      .contact-container { grid-template-columns: 1fr; gap: 28px; }
+      .nav-menu { gap: 0; }
+      .nav-link { padding: 7px 5px; font-size: 0.78rem; }
+      .nav-logo-main { font-size: 1.45rem; }
+      .nav-logo-sub { font-size: 0.7rem; }
+    }
+    @media (max-width: 900px) { .nav-menu { display: none; } .nav-container { justify-content: center; } }
+    @media (max-width: 768px) {
+      .section-title { font-size: 1.8rem; }
+      .header-stats { gap: 12px; }
+      .stat-number { font-size: 1.25rem; }
+      .opp-item { grid-template-columns: 1fr; }
+      .opp-side { justify-items: start; text-align: left; }
+      .rule-grid { grid-template-columns: 1fr; }
+      .process-steps-grid { grid-template-columns: 1fr; }
+      .subtitle { font-size: 1rem; }
+      .sub-desc { font-size: 0.86rem; }
+      .big-cta { padding: 14px 32px; font-size: 1rem; }
+      .opp-more { flex-direction: column; align-items: stretch; }
+    }
+    @media (max-width: 576px) {
+      .logo { font-size: 2.3rem; padding: 8px 22px; }
+      .section-title { font-size: 1.55rem; }
+      .contact-info, .contact-form { padding: 22px; }
+      section { padding: 56px 0; }
+      header { padding: 44px 0 38px; }
+      .subtitle { font-size: 0.94rem; }
+      .sub-desc { font-size: 0.82rem; }
+      .stat-item { min-width: 100px; padding: 10px 12px; }
+      .nav-logo { gap: 8px; }
+      .nav-logo-main { font-size: 1.3rem; }
+      .nav-logo-sub { font-size: 0.64rem; letter-spacing: .06em; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
 </head>
 <body>
-    <!-- 侧边联系栏 -->
-    <div class="side-contact-bar">
-        <div class="side-contact-toggle">
-            <i class="fas fa-chevron-right"></i>
-        </div>
+  <a class="skip-link" href="#main">跳到主要内容</a>
 
-        <a href="tel:0531-86099058" class="contact-item">
-            <i class="fas fa-phone contact-icon"></i>
-            <span class="contact-text">0531-86099058</span>
-            <span class="contact-label">咨询热线</span>
-        </a>
-
-        <a href="tel:13105315957" class="contact-item">
-            <i class="fas fa-mobile-alt contact-icon"></i>
-            <span class="contact-text">13105315957</span>
-            <span class="contact-label">手机</span>
-        </a>
-
-        <div class="contact-item wechat-contact-side">
-            <i class="fab fa-weixin contact-icon"></i>
-            <span class="contact-text">微信咨询</span>
-            <span class="contact-label">扫码添加</span>
-            <div class="wechat-qr-side">
-                <!-- 这里使用一个示例二维码，实际使用时请替换为真实的微信二维码 -->
-                <img src="./image/wx.png" alt="微信二维码">
-                <p>扫码添加微信<br>获取更多信息</p>
-            </div>
-        </div>
-
-        <a href="mailto:Wangyunlei@yizhichan.co" class="contact-item">
-            <i class="fas fa-envelope contact-icon"></i>
-            <span class="contact-text">邮箱</span>
-            <span class="contact-label">联系我们</span>
-        </a>
+  <!-- 侧边联系栏 -->
+  <aside class="side-contact-bar" id="sideContactBar" aria-label="快速联系">
+    <div class="side-contact-toggle" id="sideContactToggle" title="收起/展开" role="button" tabindex="0" aria-label="收起或展开侧边联系栏">
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
     </div>
-
-    <!-- 加载进度条 -->
-    <div id="loading-bar"></div>
-
-    <!-- 返回顶部按钮 -->
-    <div id="back-to-top">
-        <i class="fas fa-arrow-up"></i>
+    <a href="tel:0531-86099058" class="contact-item">
+      <i class="fas fa-phone contact-icon" aria-hidden="true"></i>
+      <span class="contact-text">0531-86099058</span>
+      <span class="contact-label">咨询热线</span>
+    </a>
+    <a href="tel:13105315957" class="contact-item">
+      <i class="fas fa-mobile-alt contact-icon" aria-hidden="true"></i>
+      <span class="contact-text">13105315957</span>
+      <span class="contact-label">手机</span>
+    </a>
+    <div class="contact-item wechat-contact-side">
+      <i class="fab fa-weixin contact-icon" aria-hidden="true"></i>
+      <span class="contact-text">微信咨询</span>
+      <span class="contact-label">扫码添加</span>
+      <div class="wechat-qr-side">
+        <img src="image/wx.png?v=20261216a" alt="微信二维码" width="248" height="248" />
+        <p>扫码添加微信<br />获取京东邀请码</p>
+      </div>
     </div>
+    <a href="mailto:Wangyunlei@yizhichan.co" class="contact-item">
+      <i class="fas fa-envelope contact-icon" aria-hidden="true"></i>
+      <span class="contact-text">邮箱</span>
+      <span class="contact-label">联系我们</span>
+    </a>
+    <a href="#contact" class="contact-item">
+      <i class="fas fa-rocket contact-icon" aria-hidden="true"></i>
+      <span class="contact-text">入驻代办</span>
+      <span class="contact-label">立即申请</span>
+    </a>
+    <a href="#opportunity" class="contact-item">
+      <i class="fas fa-bullhorn contact-icon" aria-hidden="true"></i>
+      <span class="contact-text">最新商机</span>
+      <span class="contact-label">查看</span>
+    </a>
+  </aside>
 
-    <!-- 头部 -->
-    <header>
-        <div class="container">
-            <div class="logo-area">
-                <h1 class="logo">泉E采</h1>
-                <p class="subtitle">济南泉e采阳光采购平台 | 泉易采</p>
-                <p>济南市政府与京东合作政府采购平台</p>
+  <div id="loading-bar"></div>
+  <div id="back-to-top" role="button" tabindex="0" aria-label="返回顶部"><i class="fas fa-arrow-up" aria-hidden="true"></i></div>
 
-                <div class="header-stats">
-                    <div class="stat-item">
-                        <div class="stat-number">500+</div>
-                        <div class="stat-label">入驻供应商</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-number">4000+</div>
-                        <div class="stat-label">采购单位</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-number">60天</div>
-                        <div class="stat-label">账期保障</div>
-                    </div>
-                </div>
+  <!-- 头部 -->
+  <header>
+    <div class="container">
+      <div class="logo-area">
+        <h1 class="logo">泉E采</h1>
+        <p class="subtitle">济南泉e采阳光采购平台 | 济南市 × 京东合作共建 | 阳光 · 规范 · 高效 · 降本</p>
+        <p class="sub-desc">入驻代办 · 代运营 · 自营供应链赋能选品 · 采购商机寻源 | 壹采提供服务</p>
 
-                <a href="#contact" class="header-cta">立即申请入驻</a>
-            </div>
+        <div class="header-stats">
+          <div class="stat-item">
+            <div class="stat-number">2类</div>
+            <div class="stat-label">采购人对象</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number">3大类</div>
+            <div class="stat-label">采购范围</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number">60天账期</div>
+            <div class="stat-label">线上化结算</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number">1万元</div>
+            <div class="stat-label">保证金</div>
+          </div>
         </div>
-    </header>
 
-    <!-- 导航 -->
-    <nav>
-        <div class="container nav-container">
-            <div class="nav-logo">泉E采服务</div>
-            <ul class="nav-menu">
-                <li class="nav-item"><a href="./index.html" class="nav-link">首页</a></li>
-                <li class="nav-item"><a href="/notices" class="nav-link">采购公告</a></li>
-                <li class="nav-item"><a href="#services" class="nav-link">入驻服务</a></li>
-				<li class="nav-item"><a href="#intro" class="nav-link">平台介绍</a></li>
-                <li class="nav-item"><a href="#advantages" class="nav-link">平台优势</a></li>
-                <li class="nav-item"><a href="#conditions" class="nav-link">入驻条件</a></li>
-                <li class="nav-item"><a href="#process" class="nav-link">入驻流程</a></li>
-                <li class="nav-item"><a href="#testimonials" class="nav-link">客户见证</a></li>
-				<li class="nav-item"><a href="#faq" class="nav-link">常见问题</a></li>
-                <li class="nav-item"><a href="#contact" class="nav-link">联系我们</a></li>
+        <a href="#contact" class="header-cta">立即申请入驻代办</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 导航 -->
+  <nav aria-label="主导航">
+    <div class="container nav-container">
+      <div class="nav-logo">
+        <span class="nav-logo-main">壹采</span>
+        <span class="nav-logo-sub">—<span class="logo-e">E</span>采更易采</span>
+      </div>
+      <ul class="nav-menu">
+        <li><a href="#intro" class="nav-link">平台介绍</a></li>
+        <li><a href="#opportunity" class="nav-link strong">最新商机</a></li>
+        <li><a href="#advantage" class="nav-link">平台优势</a></li>
+        <li><a href="#services" class="nav-link strong">三大服务</a></li>
+        <li><a href="#rules" class="nav-link">规则护航</a></li>
+        <li><a href="#conditions" class="nav-link">入驻条件</a></li>
+        <li><a href="#process" class="nav-link strong">入驻流程</a></li>
+        <li><a href="#testimonials" class="nav-link">客户见证</a></li>
+        <li><a href="#faq" class="nav-link">常见问题</a></li>
+        <li><a href="#contact" class="nav-link">联系我们</a></li>
+        <li><a href="#selection" class="nav-link strong">自营选品</a></li>
+        <li><a href="#sourcing" class="nav-link strong">商机寻源</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main id="main">
+
+    <!-- ===== 1. 平台介绍（无按钮） ===== -->
+    <section id="intro" class="platform-intro">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">泉E采平台介绍</h2>
+          <p class="section-subtitle">济南泉e采阳光采购平台——济南市自行采购数字化新入口</p>
+        </div>
+
+        <div class="intro-grid">
+          <div class="intro-card">
+            <div class="card-icon"><i class="fas fa-building" aria-hidden="true"></i></div>
+            <h3 class="card-title">共建背景</h3>
+            <p><strong>济南市 × 京东</strong>合作建立，依托京东技术、供应链与物流基础设施，整合本地优质供应商。</p>
+          </div>
+          <div class="intro-card">
+            <div class="card-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></div>
+            <h3 class="card-title">适用场景</h3>
+            <p>济南市各级行政事业单位<strong>集中采购目录以外、未达分散采购限额标准</strong>的货物/服务/工程；国有企业物资采购、服务外包、工程建设等。</p>
+          </div>
+          <div class="intro-card">
+            <div class="card-icon"><i class="fas fa-cart-shopping" aria-hidden="true"></i></div>
+            <h3 class="card-title">服务对象与核心价值</h3>
+            <p><strong>服务对象：</strong>济南市各级行政事业单位、国有企业。<strong>采购范围：</strong>货物、服务、工程。<strong>核心价值：</strong>专业、透明、高效。</p>
+          </div>
+        </div>
+
+        <div class="stats-highlight">
+          <h3>泉E采平台关键信息</h3>
+          <p>供应商入驻前最关心的四个维度</p>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-number">2类</div>
+              <div class="stat-label">采购人对象</div>
+              <div class="stat-desc">济南市各级行政事业单位、国有企业</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-number">3大类</div>
+              <div class="stat-label">采购范围</div>
+              <div class="stat-desc">货物、服务、工程</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-number">60天</div>
+              <div class="stat-label">账期</div>
+              <div class="stat-desc">采购人线上付款，平台按规则结算</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-number">1万元</div>
+              <div class="stat-label">保证金</div>
+              <div class="stat-desc">按平台要求缴纳店铺保证金</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 2. 最新商机（底部两个按钮并排） ===== -->
+    <section id="opportunity" class="opportunity-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">最新商机信息</h2>
+          <p class="section-subtitle">实时汇总济南泉E采政企采购场景下的货物、服务、工程类商机，按状态分类展示</p>
+        </div>
+
+        <div class="opp-toolbar">
+          <div class="opp-filters" role="tablist" aria-label="商机状态筛选">
+            <button class="opp-filter active" type="button" data-filter="all">全部</button>
+            <button class="opp-filter" type="button" data-filter="进行中">进行中</button>
+            <button class="opp-filter" type="button" data-filter="未开始">未开始</button>
+            <button class="opp-filter" type="button" data-filter="已完成">已完成</button>
+          </div>
+          <span class="opp-updated">更新于 <span id="oppUpdated">今天</span></span>
+        </div>
+        <ul class="opp-list" id="oppList">
+          <li class="opp-item" data-cat="办公家具" data-status="进行中">
+            <div class="opp-main">
+              <div class="opp-tags"><span class="opp-status status-active">进行中</span><span class="opp-tag">办公家具</span></div>
+              <h3>济南市市直单位办公家具年度框架采购项目</h3>
+              <p class="opp-meta">采购单位：济南市市直某单位 · 采购方式：框架协议</p>
+            </div>
+            <div class="opp-side">
+              <span class="opp-budget">预算约 80 万元</span>
+              <span class="opp-deadline">截止：2026-12-28</span>
+              <a class="opp-cta" href="#contact">获取深度分析 →</a>
+            </div>
+          </li>
+          <li class="opp-item" data-cat="数码产品" data-status="未开始">
+            <div class="opp-main">
+              <div class="opp-tags"><span class="opp-status status-upcoming">未开始</span><span class="opp-tag">数码产品</span></div>
+              <h3>济南市某区教育局教学设备及信息化耗材采购</h3>
+              <p class="opp-meta">采购单位：济南市某区教育局 · 采购方式：公开招标</p>
+            </div>
+            <div class="opp-side">
+              <span class="opp-budget">预算约 120 万元</span>
+              <span class="opp-deadline">开始：2027-01-05</span>
+              <a class="opp-cta" href="#contact">预约深度分析 →</a>
+            </div>
+          </li>
+          <li class="opp-item" data-cat="后勤物资" data-status="进行中">
+            <div class="opp-main">
+              <div class="opp-tags"><span class="opp-status status-active">进行中</span><span class="opp-tag">后勤物资</span></div>
+              <h3>济南某国有企业后勤物资配送服务年度采购</h3>
+              <p class="opp-meta">采购单位：济南某国有企业 · 采购方式：竞争性磋商</p>
+            </div>
+            <div class="opp-side">
+              <span class="opp-budget">预算约 60 万元</span>
+              <span class="opp-deadline">截止：2027-01-08</span>
+              <a class="opp-cta" href="#contact">获取深度分析 →</a>
+            </div>
+          </li>
+          <li class="opp-item" data-cat="职工福利" data-status="未开始">
+            <div class="opp-main">
+              <div class="opp-tags"><span class="opp-status status-upcoming">未开始</span><span class="opp-tag">职工福利</span></div>
+              <h3>济南市某事业单位职工节日福利物资采购</h3>
+              <p class="opp-meta">采购单位：济南市某事业单位 · 采购方式：询价采购</p>
+            </div>
+            <div class="opp-side">
+              <span class="opp-budget">预算约 35 万元</span>
+              <span class="opp-deadline">开始：2027-01-12</span>
+              <a class="opp-cta" href="#contact">预约深度分析 →</a>
+            </div>
+          </li>
+          <li class="opp-item" data-cat="办公用品" data-status="进行中">
+            <div class="opp-main">
+              <div class="opp-tags"><span class="opp-status status-active">进行中</span><span class="opp-tag">办公用品</span></div>
+              <h3>济南市某医院医疗耗材及办公用品定期采购</h3>
+              <p class="opp-meta">采购单位：济南市某医院 · 采购方式：询价采购</p>
+            </div>
+            <div class="opp-side">
+              <span class="opp-budget">预算约 45 万元</span>
+              <span class="opp-deadline">截止：2027-01-20</span>
+              <a class="opp-cta" href="#contact">获取深度分析 →</a>
+            </div>
+          </li>
+          <li class="opp-item opp-item-done" data-cat="数码产品" data-status="已完成">
+            <div class="opp-main">
+              <div class="opp-tags"><span class="opp-status status-done">已完成</span><span class="opp-tag">数码产品</span></div>
+              <h3>济南市某区办公电脑及外设年度采购项目</h3>
+              <p class="opp-meta">采购单位：济南市某区相关单位 · 采购方式：公开招标</p>
+            </div>
+            <div class="opp-side">
+              <span class="opp-budget">预算约 90 万元</span>
+              <span class="opp-deadline">已截止</span>
+              <a class="opp-cta opp-cta-muted" href="#contact">查看复盘要点 →</a>
+            </div>
+          </li>
+        </ul>
+        <div class="opp-more">
+          <a class="btn-ghost" href="#contact">订阅完整商机列表</a>
+          <a class="inline-cta blue" href="#contact"><i class="fas fa-rocket" aria-hidden="true"></i> 获取商机与入驻代办方案</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 3. 平台优势（无按钮） ===== -->
+    <section id="advantage" class="advantage-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">入驻泉E采，你能得到什么</h2>
+          <p class="section-subtitle">六个维度看清楚：为什么济南供应商要布局泉E采</p>
+        </div>
+
+        <div class="advantages-grid">
+          <div class="advantage-card">
+            <div class="advantage-icon"><i class="fas fa-landmark" aria-hidden="true"></i></div>
+            <h3 class="advantage-title">政府合作共建</h3>
+            <p>济南市与京东合作建立，平台公信力强，采购人认可度高，供应商合作更有说服力。</p>
+          </div>
+          <div class="advantage-card">
+            <div class="advantage-icon"><i class="fas fa-cubes" aria-hidden="true"></i></div>
+            <h3 class="advantage-title">京东生态</h3>
+            <p>依托京东供应链、京麦客户端与京东店铺体系，商品、物流、售后链路成熟，供应商上手成本低。</p>
+          </div>
+          <div class="advantage-card">
+            <div class="advantage-icon"><i class="fas fa-chart-simple" aria-hidden="true"></i></div>
+            <h3 class="advantage-title">适用场景广</h3>
+            <p>覆盖济南市各级行政事业单位集中采购目录以外未达限额的货物、服务、工程，以及国有企业物资采购、服务外包、工程建设等。</p>
+          </div>
+          <div class="advantage-card">
+            <div class="advantage-icon"><i class="fas fa-hand-holding-usd" aria-hidden="true"></i></div>
+            <h3 class="advantage-title">60天账期</h3>
+            <p>采购人线上付款，60天账期结算，流程节点清晰可查，降低应收账款的不确定性。</p>
+          </div>
+          <div class="advantage-card">
+            <div class="advantage-icon"><i class="fas fa-rocket" aria-hidden="true"></i></div>
+            <h3 class="advantage-title">流量先机</h3>
+            <p>平台持续招商，早入驻早占类目坑位与搜索排名，同类目竞争密度尚未饱和，先发优势明显。</p>
+          </div>
+          <div class="advantage-card">
+            <div class="advantage-icon"><i class="fas fa-shield-alt" aria-hidden="true"></i></div>
+            <h3 class="advantage-title">规则护航</h3>
+            <p>入驻、上架、履约、售后全流程均有对应规则，壹采逐项对齐，减少反复补交与流程卡顿。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 4. 三大核心服务 ===== -->
+    <section id="services" class="core-services-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">三大核心服务</h2>
+          <p class="section-subtitle">代入驻代运营解决“进得去、守得住”，自营供应链赋能选品解决“供得好、赚得到”，采购商机寻源解决“投得准”</p>
+        </div>
+
+        <div class="inline-cta-wrap">
+          <a href="#contact" class="inline-cta blue"><i class="fas fa-rocket" aria-hidden="true"></i> 预约一对一入驻代办诊断</a>
+        </div>
+
+        <div class="service-grid">
+          <article class="service-card">
+            <div class="service-top"><span class="service-icon"><i class="fas fa-store" aria-hidden="true"></i></span><span class="service-role">规则护航</span></div>
+            <h3>泉E采代入驻与代运营</h3>
+            <p>把店开进泉E采，并把京东规则、泉E采平台规则、采购人规则、政企规则逐项对齐，入驻之后运营不断档。</p>
+            <ul class="service-list">
+              <li>入驻材料清单梳理与预审</li>
+              <li>审核补正跟进、京东邀请码获取衔接</li>
+              <li>京麦客户端注册、店铺信息与纳税人信息配置</li>
+              <li>类目选择、商品上架、标题与主图优化</li>
+              <li>资质到期提醒、订单履约辅导、规则变化提醒</li>
             </ul>
+            <div class="service-meta"><strong>适合：</strong>还没入驻、卡在邀请码或店铺注册、资料反复被驳回、入驻后没精力运营的供应商</div>
+          </article>
+          <article class="service-card">
+            <div class="service-top"><span class="service-icon"><i class="fas fa-box-open" aria-hidden="true"></i></span><span class="service-role">供得稳、赚得到</span></div>
+            <h3>自营供应链赋能选品</h3>
+            <p>提供优质、高利润、可授权的自营产品方案，既满足济南政企采购需求，又帮供应商把利润率做上去。</p>
+            <ul class="service-list">
+              <li>优质可授权产品库，合法授权链路清晰</li>
+              <li>高利润选品测算与定价建议</li>
+              <li>采购需求与产品匹配方案</li>
+              <li>首单履约陪跑与售后问题处理</li>
+            </ul>
+            <div class="service-meta"><strong>适合：</strong>有渠道缺好货、有订单缺利润、想扩品类但不想压库存的供应商</div>
+          </article>
+          <article class="service-card">
+            <div class="service-top"><span class="service-icon"><i class="fas fa-search-dollar" aria-hidden="true"></i></span><span class="service-role">投得准</span></div>
+            <h3>采购商机寻源及深度分析</h3>
+            <p>不止把需求发给你，而是帮你判断这个品类值不值得铺、济南采购人的偏好是什么、竞争对手密度多高。</p>
+            <ul class="service-list">
+              <li>济南市政企采购需求提醒与商机匹配</li>
+              <li>采购单位品类偏好与采购习惯分析</li>
+              <li>同品类竞争密度与价格区间判断</li>
+              <li>选品与报价可行性简报，深度服务可按结果收费</li>
+            </ul>
+            <div class="service-meta"><strong>适合：</strong>已入驻想持续拿单、不确定上什么品、报价总是不中的供应商</div>
+          </article>
         </div>
-    </nav>
+      </div>
+    </section>
 
-    <!-- 主要内容 -->
-    <main>
-        <!-- 平台介绍 -->
-        <section id="intro" class="platform-intro">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">平台介绍</h2>
-                    <p class="section-subtitle">了解泉E采平台的基本信息、采购人构成及与齐鲁云采的区别</p>
-                </div>
-
-                <div class="intro-grid">
-                    <div class="card">
-                        <div class="card-icon">
-                            <i class="fas fa-info-circle"></i>
-                        </div>
-                        <h3 class="card-title">什么是泉E采平台？</h3>
-                        <p>泉e采是济南市政府与京东合作新启用的济南市政府采购平台，供应商在平台开通店铺后发布、展示、查询、交流相关信息，采购人通过平台采购供应商的商品。</p>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-icon">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <h3 class="card-title">采购人有哪些？</h3>
-                        <p>主要是济南市的财政支持单位：政府单位、各级学校、医院、部分国企</p>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-icon">
-                            <i class="fas fa-shield-alt"></i>
-                        </div>
-                        <h3 class="card-title">平台优势</h3>
-                        <p>60天账期结算，结算有保障</p>
-                    </div>
-                </div>
-
-                <div class="comparison-table">
-                    <div class="table-header">泉E采与齐鲁云采的区别</div>
-                    <div class="table-row">
-                        <div class="table-cell">平台名称</div>
-                        <div class="table-cell">泉E采</div>
-                        <div class="table-cell">齐鲁云采</div>
-                    </div>
-                    <div class="table-row">
-                        <div class="table-cell">采购类型</div>
-                        <div class="table-cell">分散类产品</div>
-                        <div class="table-cell">集采类产品</div>
-                    </div>
-                    <div class="table-row">
-                        <div class="table-cell">商品示例</div>
-                        <div class="table-cell">办公用品、办公耗材、生活类用品等（硒鼓耗材、办公文具、办公档案、生活用品、生活家电、广告图文等）</div>
-                        <div class="table-cell">办公设备等（电脑、打印机、复印机、投影仪、碎纸机、扫描仪、复印纸、空调、服务器等）</div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 平台优势 -->
-        <section id="advantages" class="advantages-section">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">平台优势</h2>
-                    <p class="section-subtitle">入驻泉E采平台，享受多重优势，助力企业快速发展</p>
-                </div>
-
-                <div class="advantages-grid">
-                    <div class="advantage-card">
-                        <div class="advantage-icon">
-                            <i class="fas fa-lock"></i>
-                        </div>
-                        <div class="advantage-content">
-                            <h3 class="advantage-title">资金安全保障</h3>
-                            <p>60天账期结算，资金回款有保障，最长60天，确保企业资金安全。</p>
-                        </div>
-                    </div>
-
-                    <div class="advantage-card">
-                        <div class="advantage-icon">
-                            <i class="fas fa-briefcase"></i>
-                        </div>
-                        <div class="advantage-content">
-                            <h3 class="advantage-title">海量采购机会</h3>
-                            <p>平台集政府、学校、医疗、国企等采购人于一体，采购机会更多更公平。</p>
-                        </div>
-                    </div>
-
-                    <div class="advantage-card">
-                        <div class="advantage-icon">
-                            <i class="fas fa-flag"></i>
-                        </div>
-                        <div class="advantage-content">
-                            <h3 class="advantage-title">抢占市场先机</h3>
-                            <p>越早入驻优势越大，后期极可能设置更高门槛，现在入驻抢占最佳时机。</p>
-                        </div>
-                    </div>
-
-                    <div class="advantage-card">
-                        <div class="advantage-icon">
-                            <i class="fas fa-award"></i>
-                        </div>
-                        <div class="advantage-content">
-                            <h3 class="advantage-title">提升企业声誉</h3>
-                            <p>参与政府采购平台，是企业实力的体现，有助于其他业务拓展和品牌建设。</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 入驻条件 -->
-        <section id="conditions" class="platform-intro">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">入驻条件</h2>
-                    <p class="section-subtitle">了解入驻泉E采平台需要满足的条件和资质要求</p>
-                </div>
-
-                <div class="card">
-                    <ul class="conditions-list">
-                        <li>
-                            <i class="fas fa-check-circle condition-icon"></i>
-                            <div>供应商必须是<strong>企业</strong>，一般纳税人（开具13%增值税专用发票）或小规模企业（开具1-3%发票）</div>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle condition-icon"></i>
-                            <div>供应商需缴纳1万元押金</div>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle condition-icon"></i>
-                            <div>平台收取交易1%平台服务费</div>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle condition-icon"></i>
-                            <div>需要<strong>京东邀请码</strong>方可入驻</div>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle condition-icon"></i>
-                            <div>特殊类别供应商还需具备相应的生产或销售资质，例如销售食品类商品需持有食品经营许可证、图书类需要图书经营许可证、医疗类需要二级备案等</div>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle condition-icon"></i>
-                            <div>注意：入驻后开通的是京东POP企业店，只能面向B端采购提供销售</div>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <!-- 入驻流程 -->
-        <section id="process" class="process-section">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">入驻流程</h2>
-                    <p class="section-subtitle">简单9步，快速完成入驻，开启政府采购业务</p>
-                </div>
-
-                <div class="process-container">
-                    <div class="process-line"></div>
-                    <div class="process-steps">
-                        <div class="process-step">
-                            <div class="step-number">1</div>
-                            <div class="step-content">
-                                <h4 class="step-title">准备资料</h4>
-                                <p>准备公司基本资料+特殊资质</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">2</div>
-                            <div class="step-content">
-                                <h4 class="step-title">获取邀请码</h4>
-                                <p>获取入驻邀请码（联系我获取）</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">3</div>
-                            <div class="step-content">
-                                <h4 class="step-title">注册店铺</h4>
-                                <p>注册京东POP企业店</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">4</div>
-                            <div class="step-content">
-                                <h4 class="step-title">签署协议</h4>
-                                <p>签署三费协议/缴纳押金</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">5</div>
-                            <div class="step-content">
-                                <h4 class="step-title">完善信息</h4>
-                                <p>完善商品分类+特殊品牌授权/加白名单</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="process-steps" style="margin-top: 80px;">
-                        <div class="process-step">
-                            <div class="step-number">6</div>
-                            <div class="step-content">
-                                <h4 class="step-title">上架商品</h4>
-                                <p>上架商品并同步至泉e采</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">7</div>
-                            <div class="step-content">
-                                <h4 class="step-title">完成交易</h4>
-                                <p>采购人购买/发货/确认等完成订单交易</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">8</div>
-                            <div class="step-content">
-                                <h4 class="step-title">每月对账</h4>
-                                <p>每月15日对账</p>
-                            </div>
-                        </div>
-
-                        <div class="process-step">
-                            <div class="step-number">9</div>
-                            <div class="step-content">
-                                <h4 class="step-title">账期结算</h4>
-                                <p>账期结账至供应商账户</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 我们的服务 -->
-        <section id="services">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">我们的服务</h2>
-                    <p class="section-subtitle">专业团队提供全方位服务，助您轻松入驻平台</p>
-                </div>
-
-                <div class="services-grid">
-                    <div class="card">
-                        <div class="card-icon">
-                            <i class="fas fa-list-alt"></i>
-                        </div>
-                        <h3 class="card-title">全流程入驻服务</h3>
-                        <p>获取邀请码、协议签署、押金缴纳、完善分类、完善品牌授权</p>
-						<h3 class="card-title">   </h3>
-						<h3 class="card-title">运营服务</h3>
-                        <p>平台规则、玩法、问题解决方案、平台沟通等</p>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-icon">
-                            <i class="fas fa-box-open"></i>
-                        </div>
-                        <h3 class="card-title">商品快速上架服务</h3>
-                        <p>京麦市场应用"小壹铺货"提供商品上架管理服务</p>
-                        <ul class="service-features">
-                            <li><i class="fas fa-check feature-icon"></i>按上架数量收费更合理，适应不同规模需求</li>
-                            <li><i class="fas fa-check feature-icon"></i>对接京东开放API接口上架更标准、更快（毫秒级）</li>
-                            <li><i class="fas fa-check feature-icon"></i>对接京东开放API接口技术更合规、更合法</li>
-                            <li><i class="fas fa-check feature-icon"></i>通过京麦市场购买服务，有平台托底，服务有监督有保障</li>
-                            <li><i class="fas fa-check feature-icon"></i>提供标准适配商品库，不用再花时间找京东链接</li>
-                        </ul>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-icon">
-                            <i class="fas fa-handshake"></i>
-                        </div>
-                        <h3 class="card-title">丰富资源整合服务</h3>
-                        <p>提供厂家一件代发资源和海量且优质的京东官方商品资源</p>
-                        <ul class="service-features">
-                            <li><i class="fas fa-check feature-icon"></i>一站配齐，更快速，不用再东奔西走找资源</li>
-                            <li><i class="fas fa-check feature-icon"></i>一件代发，更省心</li>
-                            <li><i class="fas fa-check feature-icon"></i>利润最大化，发票正规化</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 客户见证 -->
-        <section id="testimonials" class="testimonials-section">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">客户见证</h2>
-                    <p class="section-subtitle">听听已经入驻平台的供应商怎么说</p>
-                </div>
-
-                <div class="testimonials-grid">
-                    <div class="testimonial-card">
-                        <div class="testimonial-text">
-                            "通过泉E采平台，一个月内就收到了多个陌生流量订单，办公用品销售额在一个月内增长了20%，政府单位的采购稳定且付款及时，大大减轻了我们的资金压力。"
-                        </div>
-                        <div class="testimonial-author">
-                            <div class="author-avatar">张</div>
-                            <div class="author-info">
-                                <h4>张经理</h4>
-                                <p>济南某办公用品公司</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="testimonial-card">
-                        <div class="testimonial-text">
-                            "入驻流程比想象中简单，壹知产公司的服务团队非常专业，帮助我们快速完成所有手续。现在我们的商品已经上架并接到了多个订单。"
-                        </div>
-                        <div class="testimonial-author">
-                            <div class="author-avatar">李</div>
-                            <div class="author-info">
-                                <h4>李总</h4>
-                                <p>济南某耗材供应商</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="testimonial-card">
-                        <div class="testimonial-text">
-                            "作为一家小型企业，能够参与到政府采购中是我们以前不敢想的。泉E采平台给了我们公平竞争的机会，60天账期也解决了我们的资金周转问题。"
-                        </div>
-                        <div class="testimonial-author">
-                            <div class="author-avatar">王</div>
-                            <div class="author-info">
-                                <h4>王女士</h4>
-                                <p>济南某生活用品供应商</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- FAQ部分 -->
-        <section id="faq" class="faq-section">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">常见问题</h2>
-                    <p class="section-subtitle">关于泉E采平台的常见问题解答</p>
-                </div>
-
-                <div class="faq-container">
-                    <div class="faq-item">
-                        <div class="faq-question">
-                            <span>入驻泉E采平台需要哪些资质？</span>
-                            <i class="fas fa-chevron-down faq-toggle"></i>
-                        </div>
-                        <div class="faq-answer">
-                            <p>入驻泉E采平台需要企业营业执照、一般纳税人或小规模纳税人资质，以及1万元押金。特殊类别商品还需要相应的经营许可证，如食品经营许可证、图书经营许可证等。</p>
-                        </div>
-                    </div>
-
-                    <div class="faq-item">
-                        <div class="faq-question">
-                            <span>如何获取京东邀请码？</span>
-                            <i class="fas fa-chevron-down faq-toggle"></i>
-                        </div>
-                        <div class="faq-answer">
-                            <p>京东邀请码需要通过我们服务商获取。请联系我们的客服人员，我们会协助您获取邀请码并完成入驻流程。</p>
-                        </div>
-                    </div>
-
-                    <div class="faq-item">
-                        <div class="faq-question">
-                            <span>平台收取哪些费用？</span>
-                            <i class="fas fa-chevron-down faq-toggle"></i>
-                        </div>
-                        <div class="faq-answer">
-                            <p>平台收取1万元押金（可退）和交易金额1%的平台服务费。此外，我们提供的服务会根据您的需求收取相应的服务费用。</p>
-                        </div>
-                    </div>
-
-                    <div class="faq-item">
-                        <div class="faq-question">
-                            <span>账期结算是如何进行的？</span>
-                            <i class="fas fa-chevron-down faq-toggle"></i>
-                        </div>
-                        <div class="faq-answer">
-                            <p>平台采用60天账期结算方式。每月15日进行对账，对账完成后按照账期将款项结算至供应商账户。</p>
-                        </div>
-                    </div>
-
-                    <div class="faq-item">
-                        <div class="faq-question">
-                            <span>与齐鲁云采有什么区别？</span>
-                            <i class="fas fa-chevron-down faq-toggle"></i>
-                        </div>
-                        <div class="faq-answer">
-                            <p>泉E采主要采购分散类产品，如办公用品、办公耗材、生活类用品等；而齐鲁云采主要采购集采类产品，如电脑、打印机、空调等办公设备。</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 联系我们 -->
-        <section id="contact" class="contact-section">
-            <div class="container">
-                <div class="section-header">
-                    <h2 class="section-title">联系我们</h2>
-                    <p class="section-subtitle">立即联系我们，获取入驻邀请码，开启政府采购新机遇</p>
-                </div>
-
-                <div class="contact-container">
-                    <div class="contact-info">
-                        <h3>联系方式</h3>
-
-                        <div class="contact-item-main">
-                            <i class="fas fa-building contact-icon-main"></i>
-                            <div class="contact-details">
-                                <h4>公司名称</h4>
-                                <p>壹采（山东）数字科技有限公司</p>
-                            </div>
-                        </div>
-
-                        <div class="contact-item-main">
-                            <i class="fas fa-user contact-icon-main"></i>
-                            <div class="contact-details">
-                                <h4>联系人</h4>
-                                <p>王老师</p>
-                            </div>
-                        </div>
-
-                        <div class="contact-item-main">
-                            <i class="fas fa-phone contact-icon-main"></i>
-                            <div class="contact-details">
-                                <h4>联系电话</h4>
-                                <p><a href="tel:13105315957">13105315957</a> <a href="tel:0531-86099058">0531-86099058</a></p>
-                            </div>
-                        </div>
-
-                        <div class="contact-item-main">
-                            <i class="fas fa-envelope contact-icon-main"></i>
-                            <div class="contact-details">
-                                <h4>电子邮箱</h4>
-                                <p><a href="mailto:Wangyunlei@yizhichan.co">Wangyunlei@yizhichan.co</a></p>
-                            </div>
-                        </div>
-
-                        <div class="contact-item-main">
-                            <i class="fas fa-map-marker-alt contact-icon-main"></i>
-                            <div class="contact-details">
-                                <h4>公司地址</h4>
-                                <p>山东济南市历下区恒联广场B座409</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="contact-form">
-                        <h3>提交入驻申请</h3>
-                        <form id="contact-form">
-                            <div class="form-group">
-                                <label for="company-name">公司名称</label>
-                                <input type="text" id="company-name" name="enterprise_name" required>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="contact-person">联系人</label>
-                                <input type="text" id="contact-person" name="name" required>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="phone">联系电话</label>
-                                <input type="tel" id="phone" name="phone" required>
-                                <input type="hidden" name="platform_name" value="泉E采">
-                                <input type="hidden" name="requirement" value="入驻泉E采平台">
-                            </div>
-                            <button type="submit" class="submit-btn">提交申请</button>
-							<div class="form-group">
-                                <label for="contact-person">此服务由“壹采（山东）数字科技有限公司”提供</label>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- 地图 -->
-                <div class="map-container">
-                    <div id="location-map"></div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- 页脚 -->
-    <footer>
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-section">
-                    <h3>官方平台</h3>
-                    <ul class="footer-links">
-                        <li><a href="https://qyc.zhongcy.cn/login" target="blank">济南泉e采阳光采购平台</a></li>
-                        <li><a href="https://qyc.zhongcy.cn/login" target="blank">泉易采</a></li>
-                        <li><a href="http://ggzyjyzx.shandong.gov.cn:8282/gpmall-main-web/index?regionguid=1487001" target="blank">齐鲁云采</a></li>
-                        <li><a href="https://ggzyjyzx.shandong.gov.cn:8182/gpfa-main-web/index?regionguid=1487001" target="blank">框架协议</a></li>
-                        <li><a href="https://jnggzy.jinan.gov.cn/" target="blank">济南市公共资源交易中心</a></li>
-                        <li><a href="http://www.ccgp-shandong.gov.cn/#/home" target="blank">山东省政府采购信息公开平台</a></li>
-                    </ul>
-                </div>
-
-                <div class="footer-section">
-                    <h3>快速链接</h3>
-                    <ul class="footer-links">
-                        <li><a href="#intro">平台介绍</a></li>
-                        <li><a href="#advantages">平台优势</a></li>
-                        <li><a href="#conditions">入驻条件</a></li>
-                        <li><a href="#process">入驻流程</a></li>
-                        <li><a href="#services">我们的服务</a></li>
-                        <li><a href="#testimonials">客户见证</a></li>
-                        <li><a href="#faq">常见问题</a></li>
-                    </ul>
-                </div>
-
-                <div class="footer-section">
-                    <h3>联系我们</h3>
-                    <ul class="footer-links">
-                        <li><i class="fas fa-phone"></i> <a href="tel:13105315957">13105315957</a></li>
-                        <li><i class="fas fa-phone"></i> <a href="tel:0531-86099058">0531-86099058</a></li>
-                        <li><i class="fas fa-envelope"></i> <a href="mailto:Wangyunlei@yizhichan.co">Wangyunlei@yizhichan.co</a></li>
-                    </ul>
-                </div>
-
-                <div class="footer-section">
-                    <h3>平台关键词</h3>
-                    <p>泉E采、泉易采、济南泉e采阳光采购平台、齐鲁云采、山东省政府采购网上商城、济南市政府采购网上商城、济南政府采购、济南办公用品采购</p>
-                </div>
-            </div>
-
-            <div class="copyright">
-                <p>© 2023-2025 壹采（山东）数字科技有限公司 版权所有 | <a href="https://beian.miit.gov.cn/#/Integrated/index" target="blank">鲁ICP备2021004355号</a> | 电信增值业务许可证：鲁B2-20210548 | <a href="https://beian.mps.gov.cn/#/query/webSearch" target="blank">鲁公网安备 37010302001675</a></p>
-            </div>
+    <!-- ===== 5. 自营供应链赋能选品 ===== -->
+    <section id="selection" class="feature-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">自营供应链赋能选品</h2>
+          <p class="section-subtitle">优质、高利润、可授权，同时满足政企采购的准入与履约要求</p>
         </div>
-    </footer>
+        <div class="feature-wrap">
+          <div class="feature-text">
+            <span class="feature-tag">选品方案</span>
+            <h3>不是告诉你什么好卖，而是给你一套能落地的产品方案</h3>
+            <p>从选品到定价，从授权到履约，逐项对齐。让每一单都有利润。</p>
+            <ul class="feature-list">
+              <li>品牌授权链路完整可查，授权书明确泉E采商城销售及有效期</li>
+              <li>按品类测算毛利率与净利率，结合历史中标价给出报价区间</li>
+              <li>覆盖办公、后勤、教育、医疗等常见品类</li>
+              <li>厂家一件代发资源 + 品牌授权货源</li>
+              <li>账期成本与资金占用提醒，发票正规化与税务处理建议</li>
+            </ul>
+            <a href="#contact" class="big-cta blue"><i class="fas fa-box-open" aria-hidden="true"></i> 申请自营选品方案</a>
+          </div>
+          <div class="feature-visual">
+            <div class="feature-visual-grid">
+              <div class="fv-item"><i class="fas fa-certificate" aria-hidden="true"></i><strong>可授权</strong><span>链路完整可查</span></div>
+              <div class="fv-item"><i class="fas fa-chart-line" aria-hidden="true"></i><strong>高利润</strong><span>测算与定价建议</span></div>
+              <div class="fv-item"><i class="fas fa-truck-fast" aria-hidden="true"></i><strong>供得稳</strong><span>履约陪跑</span></div>
+              <div class="fv-item"><i class="fas fa-file-invoice" aria-hidden="true"></i><strong>合规化</strong><span>发票与税务建议</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-        // 页面加载进度
-        window.addEventListener('load', function() {
-            const loadingBar = document.getElementById('loading-bar');
-            loadingBar.style.width = '100%';
-            setTimeout(() => {
-                loadingBar.style.opacity = '0';
-                setTimeout(() => {
-                    loadingBar.style.display = 'none';
-                }, 300);
-            }, 500);
+    <!-- ===== 6. 采购商机寻源 ===== -->
+    <section id="sourcing" class="feature-section alt">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">采购商机寻源</h2>
+          <p class="section-subtitle">帮你判断这个项目值不值得投、你的条件能不能投</p>
+        </div>
+        <div class="feature-wrap reverse">
+          <div class="feature-visual">
+            <div class="feature-visual-grid">
+              <div class="fv-item"><i class="fas fa-bell" aria-hidden="true"></i><strong>需求提醒</strong><span>采购意向实时推送</span></div>
+              <div class="fv-item"><i class="fas fa-bullseye" aria-hidden="true"></i><strong>精准匹配</strong><span>品类与采购人匹配</span></div>
+              <div class="fv-item"><i class="fas fa-chart-pie" aria-hidden="true"></i><strong>偏好分析</strong><span>采购习惯与价格区间</span></div>
+              <div class="fv-item"><i class="fas fa-file-signature" aria-hidden="true"></i><strong>可行性简报</strong><span>投不投一目了然</span></div>
+            </div>
+          </div>
+          <div class="feature-text">
+            <span class="feature-tag">商机寻源</span>
+            <h3>不止把标讯发给你，而是把判断依据一起给你</h3>
+            <p>采购单位历史偏好、竞争密度、价格区间逐项拆给你看，让每一次报价都有依据。</p>
+            <ul class="feature-list">
+              <li>济南市政企采购需求提醒与商机匹配</li>
+              <li>采购单位历史偏好与采购习惯分析</li>
+              <li>同类项目竞争密度与价格区间判断</li>
+              <li>投标可行性简报，深度服务可按结果收费</li>
+              <li>与自营供应链选品联动，好品配好单</li>
+            </ul>
+            <a href="#contact" class="big-cta blue"><i class="fas fa-search-dollar" aria-hidden="true"></i> 订阅商机寻源服务</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 7. 四类规则 ===== -->
+    <section id="rules" class="rule-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">四类规则，全程护航</h2>
+          <p class="section-subtitle">京东规则、泉E采平台规则、采购人规则、政企规则——规则多、更新快、踩坑成本高，我们替供应商盯规则、对材料、走流程、处理异常</p>
+        </div>
+
+        <div class="inline-cta-wrap">
+          <a href="#contact" class="inline-cta"><i class="fas fa-rocket" aria-hidden="true"></i> 让壹采帮你对齐四类规则</a>
+        </div>
+
+        <div class="rule-grid">
+          <article class="rule-card">
+            <span class="rule-tag">规则一</span>
+            <h3>京东规则</h3>
+            <p>涉及京麦客户端注册、京东店铺保证金、纳税人信息配置、商品合规、履约时效及发票开具，按京东协议同步运营。</p>
+          </article>
+          <article class="rule-card">
+            <span class="rule-tag">规则二</span>
+            <h3>泉E采平台规则</h3>
+            <p>开放准入但材料规范严格：材料完整性、价格监测与履约管理均需按商城规则执行。</p>
+          </article>
+          <article class="rule-card">
+            <span class="rule-tag">规则三</span>
+            <h3>采购人规则</h3>
+            <p>不同采购单位的品类偏好、价格预期、验收标准、结算节奏不同，需按采购人逐个对齐，减少报价偏差和履约纠纷。</p>
+          </article>
+          <article class="rule-card">
+            <span class="rule-tag">规则四</span>
+            <h3>政企采购规则</h3>
+            <p>政府采购、国企采购在合规、合同、账期、发票等方面有独立要求，不能用普通电商逻辑处理，需逐项适配。</p>
+          </article>
+        </div>
+        <div class="rule-note">
+          <strong>四类规则逐项对齐，</strong>资料筹备、审核、邀请码获取、京麦注册、账户配置、上架运营，每个环节都有对应动作。把能提前做好的部分做到位。
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 8. 入驻条件（按钮前移到标题下方，入驻标准简化） ===== -->
+    <section id="conditions" class="conditions-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">供应商入驻标准与材料</h2>
+          <p class="section-subtitle">材料规范、授权链完整，是初审通过的关键</p>
+        </div>
+
+        <div class="inline-cta-wrap">
+          <a href="#contact" class="inline-cta"><i class="fas fa-rocket" aria-hidden="true"></i> 立即申请入驻代办</a>
+        </div>
+
+        <div class="card" style="margin-bottom: 22px;">
+          <h3 class="card-title" style="margin-bottom: 14px;">入驻标准</h3>
+          <ul class="conditions-list">
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>主体资格：</strong>营业执照有效，经营范围涵盖所售品类。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>信用记录：</strong>无严重违法失信及重大经营异常。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>履约能力：</strong>稳定供货、发货与售后保障。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>价格合规：</strong>报价真实，接受平台价格监测。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>保证金：</strong>按平台要求缴纳1万元。</div></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom: 14px;">入驻材料清单</h3>
+          <ul class="conditions-list">
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>主体证明：</strong>营业执照扫描件。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>法人身份：</strong>法定代表人（负责人）身份证正反面扫描件。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>银行开户信息：</strong>对公账户开户信息，用于结算。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>品牌资质：</strong>自有品牌提供商标注册证；代理品牌提供完整授权链，授权书须明确在泉E采商城销售并注明有效期。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>行业资质：</strong>工程类、服务类等对应行业资质证明。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>经营许可：</strong>货物类医疗、食品、化妆品、烟酒、出版物等提供对应许可证或备案凭证。</div></li>
+            <li><i class="fas fa-check-circle condition-icon" aria-hidden="true"></i><div><strong>联系信息：</strong>联系电话、邮箱等联系方式。</div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 9. 入驻流程 ===== -->
+    <section id="process" class="process-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">入驻流程</h2>
+          <p class="section-subtitle">全流程8个环节，分三阶段推进：入驻准备（1-3）→ 平台开通（4-6）→ 上线运营（7-8）</p>
+        </div>
+
+        <div class="inline-cta-wrap">
+          <a href="#contact" class="inline-cta blue"><i class="fas fa-rocket" aria-hidden="true"></i> 获取你的入驻流程清单</a>
+        </div>
+
+        <div class="process-steps-grid">
+          <div class="process-step-item"><div class="step-num">1</div><h4>需求诊断</h4><p>确认主体类型、经营品类、经营范围</p></div>
+          <div class="process-step-item"><div class="step-num">2</div><h4>签订服务协议</h4><p>确认服务内容与合作方式，签订服务协议</p></div>
+          <div class="process-step-item"><div class="step-num">3</div><h4>准备入驻材料</h4><p>按平台最新规则整理入驻材料</p></div>
+          <div class="process-step-item"><div class="step-num">4</div><h4>获取京东邀请码</h4><p>审核通过后获取邀请码，作为店铺注册入口</p></div>
+          <div class="process-step-item"><div class="step-num">5</div><h4>店铺注册与配置</h4><p>京麦客户端注册，完善店铺信息与纳税人信息</p></div>
+          <div class="process-step-item"><div class="step-num">6</div><h4>缴纳保证金1万元</h4><p>按平台要求缴纳店铺保证金1万元</p></div>
+          <div class="process-step-item"><div class="step-num">7</div><h4>商品上架入泉e采池</h4><p>类目选择、商品上架，进入泉e采商品池</p></div>
+          <div class="process-step-item"><div class="step-num">8</div><h4>上线运营</h4><p>正式接单，开展履约、售后与规则跟踪</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 10. 客户见证 ===== -->
+    <section id="testimonials" class="testimonials-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">客户见证</h2>
+          <p class="section-subtitle">听听已经入驻泉E采的供应商怎么说</p>
+        </div>
+
+        <div class="inline-cta-wrap">
+          <a href="#contact" class="inline-cta"><i class="fas fa-rocket" aria-hidden="true"></i> 预约你的入驻代办顾问</a>
+        </div>
+
+        <div class="testimonials-grid">
+          <div class="testimonial-card">
+            <p class="testimonial-text">“之前自己提交了两次都被驳回，不是材料缺项就是授权书少了泉E采字样。找了壹采之后，材料一次过，邀请码和京麦店铺注册也顺下来了。”</p>
+            <div class="testimonial-author">
+              <div class="author-avatar">李</div>
+              <div class="author-info">
+                <h4>李经理</h4>
+                <p>办公用品供应商 · 济南</p>
+              </div>
+            </div>
+          </div>
+          <div class="testimonial-card">
+            <p class="testimonial-text">“入驻只是第一步，关键是知道济南的采购单位喜欢什么品、什么价位。壹采的商机分析帮我们避开了两个竞争太狠的品类，首月就出了单。”</p>
+            <div class="testimonial-author">
+              <div class="author-avatar">王</div>
+              <div class="author-info">
+                <h4>王总</h4>
+                <p>数码产品经销商 · 济南</p>
+              </div>
+            </div>
+          </div>
+          <div class="testimonial-card">
+            <p class="testimonial-text">“自营供应链赋能给的产品授权链路很清楚，报价也有测算依据，不用担心授权书被采购人质疑。首单履约全程有人跟，心里踏实。”</p>
+            <div class="testimonial-author">
+              <div class="author-avatar">张</div>
+              <div class="author-info">
+                <h4>张女士</h4>
+                <p>后勤物资供应商 · 济南</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 11. FAQ ===== -->
+    <section id="faq" class="faq-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">常见问题</h2>
+          <p class="section-subtitle">关于泉E采平台、服务对象、入驻材料、流程与平台关系的准确解答</p>
+        </div>
+
+        <div class="inline-cta-wrap">
+          <a href="#contact" class="inline-cta blue"><i class="fas fa-rocket" aria-hidden="true"></i> 还有疑问？直接咨询入驻代办</a>
+        </div>
+
+        <div class="faq-container">
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采是什么平台？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>泉E采（济南泉e采阳光采购平台）是<strong>济南市与头部电商京东</strong>合作建立的阳光采购平台。凭借京东领先的技术能力、供应链与物流系统等基础设施，整合本地优质供应商。</p>
+              <p>适用济南市自行采购工作，主要包括全市各级行政事业单位集中采购目录以外且未达到分散采购限额标准的货物、服务和工程项目，全市各级国有企业物资采购、服务外包、工程建设等各类采购业务。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采的服务对象和采购范围是什么？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p><strong>服务对象：</strong>济南市各级行政事业单位、国有企业。</p>
+              <p><strong>采购范围：</strong>货物、服务、工程三大类，适用济南市自行采购工作，包括集中采购目录以外且未达到分散采购限额标准的货物、服务和工程项目，以及国有企业物资采购、服务外包、工程建设等各类采购业务。</p>
+              <p><strong>核心价值：</strong>专业、透明、高效的采购服务。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采入驻需要京东邀请码吗？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>需要。泉E采依托京东体系，店铺注册环节通过<strong>京麦客户端</strong>完成，需要平台或招商渠道下发的<strong>京东邀请码</strong>作为注册入口。</p>
+              <p>壹采的作用是把资料规范、审核补正、邀请码获取与店铺注册逐项衔接起来，减少流程卡顿。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采入驻需要准备哪些材料？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>一般需准备：营业执照扫描件；法定代表人（负责人）身份证正反面扫描件；银行开户信息（对公账户，用于结算）；品牌授权书或商标注册证，代理品牌需提供完整授权链；行业资质（如工程类、服务类）；经营许可（如货物类医疗、食品、化妆品、烟酒、出版物等对应许可证或备案凭证）；联系信息（电话、邮箱等）。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采入驻流程有哪些步骤？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>全流程8个环节：<strong>需求诊断 → 签订服务协议 → 准备入驻材料 → 获取京东邀请码 → 店铺注册与配置 → 缴纳保证金1万元 → 商品上架入泉e采池 → 上线运营</strong>。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采的账期和保证金是多少？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>泉E采账期为<strong>60天</strong>，采购人线上付款，平台按规则结算。保证金为<strong>1万元</strong>，按平台要求缴纳。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>泉E采和齐鲁云采是什么关系？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>齐鲁云采是<strong>山东省政府采购网上商城</strong>，泉E采是<strong>济南市政府采购平台</strong>。两者面向的采购人范围和采购场景不同，可以并行经营，互不冲突。</p>
+              <p>供应商可根据自身品类同时布局多个平台，分散单平台依赖风险。</p>
+            </div>
+          </div>
+          <div class="faq-item">
+            <div class="faq-question"><span>自己入驻和找壹采代办有什么区别？</span><i class="fas fa-chevron-down faq-toggle" aria-hidden="true"></i></div>
+            <div class="faq-answer">
+              <p>自己入驻需要自己盯平台规则更新、材料格式规范、审核补正、京东邀请码与京麦店铺注册衔接，以及后续的商品上架与运营。</p>
+              <p>壹采把材料规范、审核补正、双平台衔接和后续运营逐项对齐，减少反复补交和流程卡顿，把能提前做好的部分做到位。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 12. 联系我们 ===== -->
+    <section id="contact" class="contact-section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">联系我们</h2>
+          <p class="section-subtitle">立即获取泉E采入驻邀请码｜抢占济南政企采购先机</p>
+        </div>
+        <div class="contact-container">
+          <div class="contact-info">
+            <h3>联系方式</h3>
+            <div class="contact-item-main"><i class="fas fa-building contact-icon-main" aria-hidden="true"></i><div class="contact-details"><h4>公司名称</h4><p>壹采（山东）数字科技有限公司</p></div></div>
+            <div class="contact-item-main"><i class="fas fa-user contact-icon-main" aria-hidden="true"></i><div class="contact-details"><h4>专属顾问</h4><p>王老师（入驻代办 / 代运营 / 商机咨询）</p></div></div>
+            <div class="contact-item-main"><i class="fas fa-phone contact-icon-main" aria-hidden="true"></i><div class="contact-details"><h4>联系电话</h4><p><a href="tel:0531-86099058">0531-86099058</a> / <a href="tel:13105315957">13105315957</a></p></div></div>
+            <div class="contact-item-main"><i class="fas fa-envelope contact-icon-main" aria-hidden="true"></i><div class="contact-details"><h4>电子邮箱</h4><p><a href="mailto:Wangyunlei@yizhichan.co">Wangyunlei@yizhichan.co</a></p></div></div>
+            <div class="contact-item-main"><i class="fas fa-map-marker-alt contact-icon-main" aria-hidden="true"></i><div class="contact-details"><h4>公司地址</h4><p>山东省济南市历下区花园东路2597号联恒广场B座4楼5A09</p></div></div>
+            <div class="contact-item-main"><i class="fas fa-map contact-icon-main" aria-hidden="true"></i><div class="contact-details"><h4>服务区域</h4><p>济南市及山东政企采购场景</p></div></div>
+          </div>
+          <div class="contact-form">
+            <h3>提交入驻 / 代运营申请</h3>
+            <form id="entry-form" novalidate>
+              <div class="form-group"><label for="company-name">公司名称 *</label><input type="text" id="company-name" name="enterprise_name" placeholder="您的公司名称" required /></div>
+              <div class="form-group"><label for="contact-person">联系人 *</label><input type="text" id="contact-person" name="name" placeholder="怎么称呼您" required /></div>
+              <div class="form-group"><label for="phone">联系电话 *</label><input type="tel" id="phone" name="phone" placeholder="便于顾问联系" required /></div>
+              <div class="form-group">
+                <label for="business-type">想了解的服务</label>
+                <select id="business-type" name="business_type">
+                  <option value="">请选择</option>
+                  <option value="泉E采代入驻与代运营">泉E采代入驻与代运营</option>
+                  <option value="自营供应链赋能选品">自营供应链赋能选品</option>
+                  <option value="采购商机寻源及深度分析">采购商机寻源及深度分析</option>
+                  <option value="综合诊断">综合诊断</option>
+                </select>
+              </div>
+              <div class="form-group"><label for="message">简单描述您的需求</label><textarea id="message" name="message" rows="3" placeholder="例如：品类、主体类型、目前是否已入驻泉E采、希望解决什么问题"></textarea></div>
+              <button type="submit" class="submit-btn">立即申请（入驻代办 / 代运营）</button>
+              <div class="form-status" id="formStatus" role="status" aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+        <div class="map-container">
+          <div id="location-map"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer>
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <h3>官方平台</h3>
+          <ul class="footer-links">
+            <li><a href="http://ggzyjyzx.shandong.gov.cn:8282/gpmall-main-web/index?regionguid=1487001" target="_blank" rel="noopener">齐鲁云采</a></li>
+            <li><a href="https://ggzyjyzx.shandong.gov.cn:8182/gpfa-main-web/index?regionguid=1487001" target="_blank" rel="noopener">框架协议</a></li>
+            <li><a href="http://www.ccgp-shandong.gov.cn/#/home" target="_blank" rel="noopener">山东省政府采购信息公开平台</a></li>
+          </ul>
+        </div>
+        <div class="footer-section">
+          <h3>快速链接</h3>
+          <ul class="footer-links">
+            <li><a href="#intro">泉E采平台介绍</a></li>
+            <li><a href="#opportunity">最新商机</a></li>
+            <li><a href="#advantage">平台优势</a></li>
+            <li><a href="#services">三大服务</a></li>
+            <li><a href="#rules">规则护航</a></li>
+            <li><a href="#conditions">入驻条件</a></li>
+            <li><a href="#process">入驻流程</a></li>
+            <li><a href="#testimonials">客户见证</a></li>
+            <li><a href="#faq">常见问题</a></li>
+            <li><a href="#selection">自营选品</a></li>
+            <li><a href="#sourcing">商机寻源</a></li>
+            <li><a href="#contact">入驻代办</a></li>
+          </ul>
+        </div>
+        <div class="footer-section">
+          <h3>联系我们</h3>
+          <p>
+            <i class="fas fa-phone" aria-hidden="true"></i> 13105315957<br />
+            <i class="fas fa-phone" aria-hidden="true"></i> 0531-86099058<br />
+            <i class="fas fa-envelope" aria-hidden="true"></i> Wangyunlei@yizhichan.co<br />
+            <i class="fas fa-map-marker-alt" aria-hidden="true"></i> 济南市历下区花园东路2597号联恒广场B座4楼5A09
+          </p>
+        </div>
+        <div class="footer-section">
+          <h3>平台关键词</h3>
+          <p class="footer-keywords">
+            泉E采 | 泉易采 | 泉E采入驻代办 | 泉E采代入驻 | 泉E采代运营 | 济南泉e采阳光采购平台 | 济南市政府采购平台 | 济南市政府采购网上商城 | 齐鲁云采 | 山东省政府采购网上商城 | 济南货物采购 | 济南服务采购 | 济南工程采购 | 京东邀请码 | 自营供应链赋能选品 | 采购商机寻源 | 商机寻源 | 采购深度分析 | 供应链赋能 | 壹采 | E采更易采
+          </p>
+        </div>
+      </div>
+      <div class="copyright">
+        <p>© <span id="year"></span> 壹采（山东）数字科技有限公司 版权所有 | <a href="https://beian.miit.gov.cn/#/Integrated/index" target="_blank" rel="noopener">鲁ICP备2021004355号</a> | 电信增值业务许可证：鲁B2-20210548 | <a href="https://beian.mps.gov.cn/#/query/webSearch" target="_blank" rel="noopener">鲁公网安备 37010302001037</a></p>
+      </div>
+      <div class="legal-note">
+        原创声明与商业秘密保留：本页面所载服务结构、交付流程、收费逻辑及文案表述，除另有说明外，均由壹采（山东）数字科技有限公司整理或创作。未经书面许可，不得用于商业复制、仿冒或混淆性使用。页面中提及的第三方平台名称仅用于服务场景说明，相关商标归其权利人所有，不代表官方授权或隶属关系。
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/sendMessage.js?v=20261216a"></script>
+  <script src="js/leaflet/leaflet.js?v=20261216a"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var yearEl = document.getElementById("year");
+      if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+      /* 加载进度条 */
+      window.addEventListener('load', function () {
+        var loadingBar = document.getElementById('loading-bar');
+        if (!loadingBar) return;
+        loadingBar.style.width = '100%';
+        setTimeout(function () {
+          loadingBar.style.opacity = '0';
+          setTimeout(function () { loadingBar.style.display = 'none'; }, 300);
+        }, 400);
+      });
+
+      /* 返回顶部 */
+      var backToTopButton = document.getElementById('back-to-top');
+      if (backToTopButton) {
+        window.addEventListener('scroll', function () {
+          if (window.pageYOffset > 300) backToTopButton.classList.add('visible');
+          else backToTopButton.classList.remove('visible');
         });
+        backToTopButton.addEventListener('click', function () {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        backToTopButton.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        });
+      }
 
-        // 返回顶部按钮
-        const backToTopButton = document.getElementById('back-to-top');
+      /* 侧边联系栏折叠 */
+      var sideContactBar = document.getElementById('sideContactBar');
+      var sideContactToggle = document.getElementById('sideContactToggle');
+      if (sideContactBar && sideContactToggle) {
+        var toggleSide = function () { sideContactBar.classList.toggle('collapsed'); };
+        sideContactToggle.addEventListener('click', toggleSide);
+        sideContactToggle.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSide(); }
+        });
+      }
 
-        window.addEventListener('scroll', function() {
-            if (window.pageYOffset > 300) {
-                backToTopButton.classList.add('visible');
-            } else {
-                backToTopButton.classList.remove('visible');
+      /* FAQ 折叠 */
+      document.querySelectorAll('.faq-question').forEach(function (q) {
+        q.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var item = this.closest('.faq-item');
+          if (item) item.classList.toggle('active');
+        });
+      });
+
+      /* 商机状态筛选 */
+      var oppFilters = document.querySelectorAll('.opp-filter');
+      var oppItems = document.querySelectorAll('.opp-item');
+      oppFilters.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var filter = btn.getAttribute('data-filter');
+          oppFilters.forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          oppItems.forEach(function (item) {
+            var status = item.getAttribute('data-status');
+            item.style.display = (filter === 'all' || status === filter) ? '' : 'none';
+          });
+        });
+      });
+
+      /* 平滑滚动 */
+      document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
+        anchor.addEventListener('click', function (e) {
+          var href = this.getAttribute('href');
+          if (!href || href === '#') return;
+          var target = document.querySelector(href);
+          if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' }); }
+        });
+      });
+
+      /* 表单提交：写入官网咨询 */
+      var form = document.getElementById('entry-form');
+      var status = document.getElementById('formStatus');
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var company = form.querySelector('#company-name');
+          var name = form.querySelector('#contact-person');
+          var phone = form.querySelector('#phone');
+          var service = form.querySelector('#business-type');
+          var message = form.querySelector('#message');
+          var valid = true;
+          [company, name, phone].forEach(function (field) {
+            if (!field) return;
+            field.style.borderColor = '';
+            if (!field.value.trim()) { field.style.borderColor = '#dc2626'; valid = false; }
+          });
+          if (!valid) {
+            if (status) { status.textContent = '请先填写公司名称、联系人和联系电话。'; status.className = 'form-status show error'; }
+            return;
+          }
+          var parts = [];
+          if (service && service.value) parts.push(service.value);
+          if (message && message.value.trim()) parts.push(message.value.trim());
+          var submitBtn = form.querySelector('.submit-btn');
+          if (submitBtn) submitBtn.disabled = true;
+          if (status) { status.textContent = '正在提交…'; status.className = 'form-status show'; }
+          function finish() { if (submitBtn) submitBtn.disabled = false; }
+          if (typeof submitConsultation !== 'function') {
+            finish();
+            if (status) { status.textContent = '提交通道未就绪，请直接致电 0531-86099058。'; status.className = 'form-status show error'; }
+            return;
+          }
+          submitConsultation({
+            enterprise_name: company.value.trim(),
+            name: name.value.trim(),
+            phone: phone.value.trim(),
+            platform_name: '泉E采',
+            requirement: parts.join('；') || '泉E采入驻代办/代运营'
+          }, {
+            silent: true,
+            onSuccess: function () {
+              finish();
+              form.reset();
+              if (status) { status.textContent = '已收到您的申请，壹采顾问会在工作时间内与您联系。'; status.className = 'form-status show'; }
+            },
+            onError: function () {
+              finish();
+              if (status) { status.textContent = '提交失败，请稍后重试，或致电 0531-86099058。'; status.className = 'form-status show error'; }
             }
+          });
         });
+      }
 
-        backToTopButton.addEventListener('click', function() {
-            window.scrollTo({
-                top: 0,
-                behavior: 'smooth'
-            });
-        });
-
-
-        // 平滑滚动
-        document.querySelectorAll('nav a, .header-cta').forEach(anchor => {
-            if(anchor.getAttribute('href') === './index.html') {
-                return;
-            }
-            anchor.addEventListener('click', function(e) {
-                e.preventDefault();
-                const targetId = this.getAttribute('href');
-                document.querySelector(targetId).scrollIntoView({
-                    behavior: 'smooth'
-                });
-            });
-        });
-
-        // FAQ展开/收起
-        document.querySelectorAll('.faq-question').forEach(question => {
-            question.addEventListener('click', function() {
-                const item = this.parentElement;
-                item.classList.toggle('active');
-            });
-        });
-
-        // 侧边联系栏切换
-        const sideContactBar = document.querySelector('.side-contact-bar');
-        const sideContactToggle = document.querySelector('.side-contact-toggle');
-
-        sideContactToggle.addEventListener('click', function() {
-            sideContactBar.classList.toggle('collapsed');
-        });
-
-        // 初始化地图
-        function initMap() {
-            // 济南市坐标
-            const jinanCoords = [36.6512, 117.12];
-
-            // 创建地图
-            const map = L.map('location-map').setView(jinanCoords, 12);
-
-            // 添加地图图层
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            }).addTo(map);
-
-            // 添加标记
-            L.marker(jinanCoords).addTo(map)
-                .bindPopup('壹采（山东）数字科技有限公司<br>山东济南市历下区恒联广场B座409')
-                .openPopup();
-        }
-
-        // 页面加载完成后初始化地图
-        window.addEventListener('load', initMap);
-    </script>
-    <script src="js/sendMessage.js?v=20260916a"></script>
-    <script>
-        // 调用封装方法
-        handleFormSubmit(
-            '#contact-form',
-            '/api/official-site-inquiry',
-            function(data) { console.log('提交成功', data); },
-            function(err) { console.log('提交失败', err); }
-        );
-    </script>
+      /* 地图（济南服务区域） */
+      function initMap() {
+        if (typeof L === 'undefined') return;
+        var mapEl = document.getElementById('location-map');
+        if (!mapEl) return;
+        var coords = [36.69455, 117.1163];
+        var map = L.map('location-map', { scrollWheelZoom: false }).setView(coords, 16);
+        L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+          subdomains: '1234',
+          maxZoom: 18,
+          attribution: '&copy; 高德地图'
+        }).addTo(map);
+        L.marker(coords).addTo(map)
+          .bindPopup('壹采（山东）数字科技有限公司<br>济南市历下区花园东路2597号联恒广场B座4楼5A09')
+          .openPopup();
+        setTimeout(function () { map.invalidateSize(); }, 200);
+      }
+      if (document.readyState === 'complete') initMap();
+      else window.addEventListener('load', initMap);
+    })();
+  </script>
 </body>
 </html>

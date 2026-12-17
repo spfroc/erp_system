@@ -25,6 +25,7 @@ CALL add_notice_list_index('notice_raw', 'idx_raw_region', 'region_name');
 CALL add_notice_list_index('notice_raw', 'idx_raw_parse_site', 'parse_status, site_id, id');
 CALL add_notice_list_index('notice_raw', 'idx_raw_publish_id', 'publish_time, id');
 CALL add_notice_list_index('notice_raw', 'idx_raw_site_publish', 'site_id, publish_time');
+CALL add_notice_list_index('notice_raw', 'idx_raw_site_type_publish', 'site_id, notice_type, publish_time');
 
 CALL add_notice_list_index('notice_parsed', 'idx_parsed_site_kind', 'site_id, notice_kind');
 CALL add_notice_list_index('notice_parsed', 'idx_parsed_region', 'region_name');

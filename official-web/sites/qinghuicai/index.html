@@ -316,7 +316,7 @@
   </script>
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="js/leaflet/leaflet.css?v=20261215c" />
 
   <style>
     :root {
@@ -741,6 +741,7 @@
     .opp-updated { color: var(--muted); font-size: 0.85rem; }
 
     .opp-list { display: grid; gap: 14px; list-style: none; }
+    .opp-empty { padding: 28px 8px; color: #64748b; font-size: 0.95rem; }
     .opp-item {
       display: grid;
       grid-template-columns: 1fr auto;
@@ -776,11 +777,54 @@
     .opp-side { text-align: right; display: grid; gap: 4px; justify-items: end; }
     .opp-budget { color: var(--primary); font-size: 1.05rem; font-weight: 800; }
     .opp-deadline { color: var(--muted); font-size: 0.82rem; }
-    .opp-cta { display: inline-block; margin-top: 4px; color: var(--accent); font-size: 0.85rem; font-weight: 800; }
+    .opp-open {
+      border: 0; padding: 0; background: none; color: inherit; font: inherit;
+      text-align: left; text-decoration: none; cursor: pointer;
+    }
+    .opp-item h3 .opp-open { color: var(--primary); font-weight: 800; }
+    .opp-item h3 .opp-open:hover { text-decoration: underline; }
+    .opp-cta { display: inline-block; margin-top: 4px; color: var(--accent); font-size: 0.85rem; font-weight: 800; cursor: pointer; }
     .opp-cta-muted { color: var(--muted); font-weight: 600; }
     .opp-item-done { opacity: .72; }
     .opp-item-done:hover { opacity: 1; }
     .opp-more { margin-top: 22px; text-align: center; }
+    .opp-detail {
+      position: fixed; inset: 0; z-index: 1200;
+      display: none; align-items: center; justify-content: center;
+      padding: 24px; background: rgba(15, 23, 42, .45);
+    }
+    .opp-detail.show { display: flex; }
+    .opp-detail-card {
+      width: min(760px, 100%); max-height: min(86vh, 820px); overflow: auto;
+      background: #fff; border-radius: 16px; padding: 28px 28px 24px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+    }
+    .opp-detail-card h3 { margin: 10px 0 8px; color: var(--primary); font-size: 1.25rem; line-height: 1.45; }
+    .opp-detail-meta { margin: 0 0 8px; color: var(--muted); font-size: .92rem; line-height: 1.6; }
+    .opp-detail-excerpt {
+      position: relative; max-height: 7.2em; overflow: hidden;
+      margin: 14px 0 8px; color: #334155; font-size: .95rem; line-height: 1.8;
+    }
+    .opp-detail-excerpt::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3.2em;
+      background: linear-gradient(transparent, #fff);
+    }
+    .opp-detail-note { margin: 0 0 16px; color: var(--muted); font-size: .86rem; }
+    .opp-detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .opp-detail-actions .big-cta { width: 100%; min-height: 52px; border: 0; cursor: pointer; text-align: center; }
+    .big-cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent); color: #fff; padding: 14px 22px; border-radius: 999px;
+      font-weight: 800; font-size: 1rem; box-shadow: 0 6px 18px rgba(255,107,53,.35);
+    }
+    .big-cta.blue { background: var(--primary); box-shadow: 0 6px 18px rgba(26,95,180,.28); }
+    .opp-detail-close {
+      float: right; border: 0; background: transparent; color: #64748b;
+      font-size: 1.4rem; line-height: 1; cursor: pointer;
+    }
+    @media (max-width: 720px) {
+      .opp-detail-actions { grid-template-columns: 1fr; }
+    }
 
     .btn-ghost {
       display: inline-flex; align-items: center; justify-content: center;
@@ -1316,7 +1360,7 @@
       <span class="contact-text">微信咨询</span>
       <span class="contact-label">扫码添加</span>
       <div class="wechat-qr-side">
-        <img src="image/wx.png" alt="微信二维码" />
+        <img src="image/wx.png?v=20261215c" alt="微信二维码" width="248" height="248" />
         <p>扫码添加微信<br />获取邀请码</p>
       </div>
     </div>
@@ -1386,7 +1430,8 @@
         <li><a href="#process" class="nav-link">入驻流程</a></li>
         <li><a href="#faq" class="nav-link">常见问题</a></li>
         <li><a href="#contact" class="nav-link">联系我们</a></li>
-        <li><a href="https://portal.qlyc.co/?from=site" class="nav-link" data-portal-entry>会员登录</a></li>
+        <li><a href="/notices" class="nav-link">壹采寻源</a></li>
+        <li><a href="https://huiecai.com/" class="nav-link" target="_blank" rel="noopener">自营选品</a></li>
       </ul>
     </div>
   </nav>
@@ -1455,7 +1500,7 @@
       <div class="container">
         <div class="section-header">
           <h2 class="section-title">最新商机信息</h2>
-          <p class="section-subtitle">实时汇总青慧采青岛政企采购场景下的货物类商机，按状态分类展示</p>
+          <p class="section-subtitle">实时汇总青岛青慧采平台发布的采购商机，按状态分类展示</p>
         </div>
 
         <div class="opp-toolbar">
@@ -1463,107 +1508,13 @@
             <button class="opp-filter active" type="button" data-filter="all">全部</button>
             <button class="opp-filter" type="button" data-filter="进行中">进行中</button>
             <button class="opp-filter" type="button" data-filter="未开始">未开始</button>
-            <button class="opp-filter" type="button" data-filter="已完成">已完成</button>
+            <button class="opp-filter" type="button" data-filter="已截止">已截止</button>
           </div>
           <span class="opp-updated">更新于 <span id="oppUpdated">今天</span></span>
         </div>
 
         <ul class="opp-list" id="oppList">
-          <li class="opp-item" data-cat="办公家具" data-status="进行中">
-            <div class="opp-main">
-              <div class="opp-tags">
-                <span class="opp-status status-active">进行中</span>
-                <span class="opp-tag">办公家具</span>
-              </div>
-              <h3>某市直单位办公家具年度框架采购项目</h3>
-              <p class="opp-meta">采购单位：青岛市市直某单位 · 采购方式：框架协议</p>
-            </div>
-            <div class="opp-side">
-              <span class="opp-budget">预算约 80 万元</span>
-              <span class="opp-deadline">截止：2026-12-28</span>
-              <a class="opp-cta" href="#contact">获取深度分析 →</a>
-            </div>
-          </li>
-
-          <li class="opp-item" data-cat="数码产品" data-status="未开始">
-            <div class="opp-main">
-              <div class="opp-tags">
-                <span class="opp-status status-upcoming">未开始</span>
-                <span class="opp-tag">数码产品</span>
-              </div>
-              <h3>某区教育局教学设备及信息化耗材采购</h3>
-              <p class="opp-meta">采购单位：青岛市某区教育局 · 采购方式：公开招标</p>
-            </div>
-            <div class="opp-side">
-              <span class="opp-budget">预算约 120 万元</span>
-              <span class="opp-deadline">开始：2027-01-05</span>
-              <a class="opp-cta" href="#contact">预约深度分析 →</a>
-            </div>
-          </li>
-
-          <li class="opp-item" data-cat="后勤物资" data-status="进行中">
-            <div class="opp-main">
-              <div class="opp-tags">
-                <span class="opp-status status-active">进行中</span>
-                <span class="opp-tag">后勤物资</span>
-              </div>
-              <h3>某国企后勤物资配送服务年度采购</h3>
-              <p class="opp-meta">采购单位：青岛某国有企业 · 采购方式：竞争性磋商</p>
-            </div>
-            <div class="opp-side">
-              <span class="opp-budget">预算约 60 万元</span>
-              <span class="opp-deadline">截止：2027-01-08</span>
-              <a class="opp-cta" href="#contact">获取深度分析 →</a>
-            </div>
-          </li>
-
-          <li class="opp-item" data-cat="职工福利" data-status="未开始">
-            <div class="opp-main">
-              <div class="opp-tags">
-                <span class="opp-status status-upcoming">未开始</span>
-                <span class="opp-tag">职工福利</span>
-              </div>
-              <h3>某单位职工节日福利物资采购</h3>
-              <p class="opp-meta">采购单位：青岛市某事业单位 · 采购方式：询价采购</p>
-            </div>
-            <div class="opp-side">
-              <span class="opp-budget">预算约 35 万元</span>
-              <span class="opp-deadline">开始：2027-01-12</span>
-              <a class="opp-cta" href="#contact">预约深度分析 →</a>
-            </div>
-          </li>
-
-          <li class="opp-item" data-cat="办公用品" data-status="进行中">
-            <div class="opp-main">
-              <div class="opp-tags">
-                <span class="opp-status status-active">进行中</span>
-                <span class="opp-tag">办公用品</span>
-              </div>
-              <h3>某医院医疗耗材及办公用品定期采购</h3>
-              <p class="opp-meta">采购单位：青岛市某医院 · 采购方式：询价采购</p>
-            </div>
-            <div class="opp-side">
-              <span class="opp-budget">预算约 45 万元</span>
-              <span class="opp-deadline">截止：2027-01-20</span>
-              <a class="opp-cta" href="#contact">获取深度分析 →</a>
-            </div>
-          </li>
-
-          <li class="opp-item opp-item-done" data-cat="数码产品" data-status="已完成">
-            <div class="opp-main">
-              <div class="opp-tags">
-                <span class="opp-status status-done">已完成</span>
-                <span class="opp-tag">数码产品</span>
-              </div>
-              <h3>某区办公电脑及外设年度采购项目</h3>
-              <p class="opp-meta">采购单位：青岛市某区相关单位 · 采购方式：公开招标</p>
-            </div>
-            <div class="opp-side">
-              <span class="opp-budget">预算约 90 万元</span>
-              <span class="opp-deadline">已截止</span>
-              <a class="opp-cta opp-cta-muted" href="#contact">查看复盘要点 →</a>
-            </div>
-          </li>
+          <li class="opp-empty">正在加载青慧采商机…</li>
         </ul>
 
         <div class="opp-more">
@@ -2194,7 +2145,7 @@
     </div>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/leaflet/leaflet.js?v=20261215c"></script>
   <script src="js/sendMessage.js?v=20261215a"></script>
   <script src="js/portal-home.js?v=20261112h"></script>
   <script>
@@ -2273,20 +2224,150 @@
         });
       });
 
-      /* ===== 商机状态筛选 ===== */
+      /* ===== 青慧采商机：公开公告列表 ===== */
+      var oppList = document.getElementById('oppList');
+      var oppUpdated = document.getElementById('oppUpdated');
       var oppFilters = document.querySelectorAll('.opp-filter');
-      var oppItems = document.querySelectorAll('.opp-item');
-      oppFilters.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var filter = btn.getAttribute('data-filter');
-          oppFilters.forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
-          oppItems.forEach(function (item) {
-            var status = item.getAttribute('data-status');
-            item.style.display = (filter === 'all' || status === filter) ? '' : 'none';
+      var oppFilter = 'all';
+
+      function oppEscape(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function oppDate(value) {
+        var text = String(value || '').trim().replace('T', ' ');
+        return text.length >= 10 ? text.slice(0, 10) : '';
+      }
+
+      function oppDateTime(value) {
+        var text = String(value || '').trim().replace('T', ' ');
+        if (text.length >= 16) return text.slice(0, 16);
+        return text.length >= 10 ? text.slice(0, 10) : '';
+      }
+
+      function oppBudget(amount) {
+        var n = Number(amount);
+        if (!isFinite(n) || n <= 0) return '';
+        if (n >= 10000) {
+          var wan = n / 10000;
+          var text = wan >= 10 ? String(Math.round(wan)) : String(Math.round(wan * 10) / 10);
+          return '预算 ' + text + ' 万元';
+        }
+        return '预算 ' + Math.round(n).toLocaleString('zh-CN') + ' 元';
+      }
+
+      function oppMode(item) {
+        var mode = String((item && item.procurementMode) || '').trim().replace(/^普通/, '');
+        return mode || String((item && item.noticeKind) || '').trim();
+      }
+
+      function oppApplyFilter() {
+        if (!oppList) return;
+        var visible = 0;
+        oppList.querySelectorAll('.opp-item').forEach(function (item) {
+          var status = item.getAttribute('data-status');
+          var show = oppFilter === 'all' || status === oppFilter;
+          item.style.display = show ? '' : 'none';
+          if (show) visible += 1;
+        });
+        var hint = document.getElementById('oppFilterEmpty');
+        if (!visible && oppList.querySelector('.opp-item')) {
+          if (!hint) {
+            hint = document.createElement('li');
+            hint.id = 'oppFilterEmpty';
+            hint.className = 'opp-empty';
+            oppList.appendChild(hint);
+          }
+          hint.textContent = '这个状态下暂无青慧采商机。';
+        } else if (hint) {
+          hint.remove();
+        }
+      }
+
+      function oppRender(groups) {
+        var cards = [];
+        var latest = '';
+        groups.forEach(function (group) {
+          (group.items || []).forEach(function (item) {
+            var published = oppDate(item.publishTime || item.publishedAt);
+            if (published && published > latest) latest = published;
+            var status = group.status;
+            var statusClass = status === '进行中' ? 'status-active' : (status === '未开始' ? 'status-upcoming' : 'status-done');
+            var mode = oppMode(item);
+            var buyer = String(item.buyerName || '').trim();
+            var meta = [];
+            if (buyer) meta.push('采购单位：' + buyer);
+            if (mode) meta.push('采购方式：' + mode);
+            var budget = oppBudget(item.budgetAmount);
+            var when = '';
+            if (status === '未开始') when = oppDateTime(item.startTime) ? ('开始：' + oppDateTime(item.startTime)) : '';
+            else if (status === '进行中') when = oppDateTime(item.endTime) ? ('截止：' + oppDateTime(item.endTime)) : '';
+            else when = oppDateTime(item.endTime) ? ('已截止：' + oppDateTime(item.endTime)) : '已截止';
+            var detailHref = item.id != null ? ('/notices/' + encodeURIComponent(item.id)) : '';
+            cards.push(
+              '<li class="opp-item' + (status === '已截止' ? ' opp-item-done' : '') + '" data-status="' + oppEscape(status) + '">' +
+                '<div class="opp-main"><div class="opp-tags">' +
+                  '<span class="opp-status ' + statusClass + '">' + oppEscape(status) + '</span>' +
+                  (mode ? '<span class="opp-tag">' + oppEscape(mode) + '</span>' : '') +
+                '</div><h3><a class="opp-open" href="' + oppEscape(detailHref) + '">' + oppEscape(item.title || '未命名公告') + '</a></h3>' +
+                (meta.length ? '<p class="opp-meta">' + oppEscape(meta.join(' · ')) + '</p>' : '') +
+                '</div><div class="opp-side">' +
+                  (budget ? '<span class="opp-budget">' + oppEscape(budget) + '</span>' : '') +
+                  (when ? '<span class="opp-deadline">' + oppEscape(when) + '</span>' : '') +
+                  (detailHref ? '<a class="opp-cta opp-open" href="' + oppEscape(detailHref) + '">查看详情</a>' : '') +
+                '</div></li>'
+            );
           });
         });
+        if (!cards.length) {
+          oppList.innerHTML = '<li class="opp-empty">近三个月暂无青慧采商机。</li>';
+        } else {
+          oppList.innerHTML = cards.join('');
+          oppApplyFilter();
+        }
+        if (oppUpdated) oppUpdated.textContent = latest || '今天';
+      }
+
+      function oppLoad() {
+        if (!oppList) return;
+        var queries = [
+          { progress: 'ongoing', status: '进行中' },
+          { progress: 'upcoming', status: '未开始' },
+          { progress: 'ended', status: '已截止' }
+        ];
+        Promise.all(queries.map(function (query) {
+          var params = new URLSearchParams({
+            page: '1',
+            page_size: '6',
+            siteId: 'jd-qing-huicai',
+            progress: query.progress
+          });
+          return fetch('/api/public/crawled-notices/?' + params.toString(), {
+            headers: { Accept: 'application/json' }
+          }).then(function (res) {
+            return res.json().then(function (body) {
+              if (!res.ok) throw new Error('load failed');
+              return { status: query.status, items: (body && body.items) || [] };
+            });
+          });
+        })).then(oppRender).catch(function () {
+          oppList.innerHTML = '<li class="opp-empty">商机暂时无法加载，请稍后刷新，或直接联系顾问获取清单。</li>';
+        });
+      }
+
+      oppFilters.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          oppFilter = btn.getAttribute('data-filter') || 'all';
+          oppFilters.forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          oppApplyFilter();
+        });
       });
+      oppLoad();
 
       /* ===== 平滑滚动 ===== */
       document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
@@ -2381,17 +2462,20 @@
         });
       }
 
-      /* ===== 地图（青岛服务区域） ===== */
+      /* ===== 地图：公司位置（济南联恒广场，高德坐标） ===== */
       function initMap() {
-        if (typeof L === 'undefined') return;
-        var coords = [36.0671, 120.3826];
-        var map = L.map('location-map').setView(coords, 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        if (typeof L === 'undefined' || !document.getElementById('location-map')) return;
+        var coords = [36.69455, 117.1163];
+        var map = L.map('location-map', { scrollWheelZoom: false }).setView(coords, 16);
+        L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+          subdomains: '1234',
+          maxZoom: 18,
+          attribution: '&copy; 高德地图'
         }).addTo(map);
         L.marker(coords).addTo(map)
-          .bindPopup('青慧采青岛政企采购服务区域<br>壹采提供代入驻 / 代运营 / 商机服务')
+          .bindPopup('壹采（山东）数字科技有限公司<br>济南市历下区花园东路2597号联恒广场B座4楼5A09')
           .openPopup();
+        setTimeout(function () { map.invalidateSize(); }, 200);
       }
       window.addEventListener('load', initMap);
     })();
